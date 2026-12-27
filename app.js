@@ -212,6 +212,7 @@
   const state = {
     items: [],
     shoppingList: [],
+    shoppingListCloudLoaded: false,
     settings: {
       notifyTime: '10:00',
       geminiApiKey: '',
@@ -291,6 +292,7 @@
 
   function rebuildShoppingListFromItems() {
     const entries = new Map();
+    state.shoppingList.filter((entry) => entry.standalone === true).forEach((entry) => entries.set(entry.key, entry));
     state.items.filter((item) => item.shoppingList === true).forEach((item) => {
       const key = itemNameKey(item.name);
       if (!key) return;
@@ -322,15 +324,39 @@
     return true;
   }
 
+  function addStandaloneShoppingListItem(name) {
+    const cleanName = String(name || '').trim().replace(/\s+/g, ' ');
+    const key = itemNameKey(cleanName);
+    if (!key || state.shoppingList.some((entry) => entry.key === key)) return false;
+    if (state.items.some((item) => itemNameKey(item.name) === key)) return addToShoppingList(cleanName);
+    const id = `shopping-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
+    const entry = { id, key, name: cleanName, addedAt: todayIST(), source: 'manual', standalone: true };
+    state.shoppingList.push(entry);
+    try { localStorage.setItem(SHOPPING_LIST_KEY, JSON.stringify(state.shoppingList)); } catch (_) {}
+    renderShoppingListButton();
+    cloudUpsertShoppingListItem(entry);
+    return true;
+  }
+
   function removeFromShoppingList(key) {
+    const standaloneEntries = state.shoppingList.filter((entry) => entry.key === key && entry.standalone === true);
     const matches = state.items.filter((item) => itemNameKey(item.name) === key && item.shoppingList === true);
     matches.forEach((item) => { item.shoppingList = false; });
-    if (!matches.length) state.shoppingList = state.shoppingList.filter((entry) => entry.key !== key);
+    state.shoppingList = state.shoppingList.filter((entry) => entry.key !== key || entry.standalone !== true);
     saveItems();
     rebuildShoppingListFromItems();
     matches.forEach(cloudUpsertItem);
+    standaloneEntries.forEach((entry) => cloudDeleteShoppingListItem(entry.id));
     renderShoppingListButton();
     renderShoppingList();
+  }
+
+  function upsertStandaloneShoppingState(row) {
+    const key = itemNameKey(row.name);
+    if (!key) return;
+    const entry = { id: row.id, key, name: row.name, addedAt: row.added_date || todayIST(), source: 'manual', standalone: true };
+    state.shoppingList = state.shoppingList.filter((existing) => existing.key !== key || existing.standalone !== true);
+    state.shoppingList.push(entry);
   }
 
   function renderShoppingListButton() {
@@ -467,6 +493,55 @@
     }
   }
 
+  async function cloudUpsertShoppingListItem(entry) {
+    if (!state.supabase || !entry?.standalone) return;
+    try {
+      const { error } = await state.supabase.from('shopping_list_items').upsert({
+        id: entry.id,
+        name: entry.name,
+        added_date: entry.addedAt || todayIST(),
+        updated_at: new Date().toISOString()
+      });
+      if (error) throw error;
+    } catch (err) {
+      console.warn('Shopping list sync failed:', err);
+      setSyncStatus('error', 'Sync err');
+    }
+  }
+
+  async function cloudDeleteShoppingListItem(id) {
+    if (!state.supabase || !id) return;
+    try {
+      const { error } = await state.supabase.from('shopping_list_items').delete().eq('id', id);
+      if (error) throw error;
+    } catch (err) {
+      console.warn('Shopping list delete sync failed:', err);
+      setSyncStatus('error', 'Sync err');
+    }
+  }
+
+  async function cloudPullShoppingListItems() {
+    if (!state.supabase) return false;
+    const { data, error } = await state.supabase.from('shopping_list_items').select('*').order('added_date', { ascending: true });
+    if (error) throw error;
+    const localEntries = state.shoppingList.filter((entry) => entry.standalone === true);
+    const remoteIds = new Set((data || []).map((row) => row.id));
+    state.shoppingList = state.shoppingList.filter((entry) => entry.standalone !== true);
+    (data || []).forEach(upsertStandaloneShoppingState);
+    if (!state.shoppingListCloudLoaded) {
+      const unsyncedLocalEntries = localEntries.filter((entry) => !remoteIds.has(entry.id));
+      unsyncedLocalEntries.forEach((entry) => {
+        state.shoppingList.push(entry);
+        cloudUpsertShoppingListItem(entry);
+      });
+    }
+    state.shoppingListCloudLoaded = true;
+    rebuildShoppingListFromItems();
+    renderShoppingListButton();
+    renderShoppingList();
+    return true;
+  }
+
   async function cloudDeleteItem(id) {
     if (!state.supabase) return;
     try {
@@ -556,6 +631,18 @@
         renderScheduleView();
         setSyncStatus('synced', 'Synced');
       })
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'shopping_list_items' }, (payload) => {
+        if (payload.eventType === 'DELETE') {
+          const id = payload.old?.id;
+          state.shoppingList = state.shoppingList.filter((entry) => entry.id !== id || entry.standalone !== true);
+        } else if (payload.new) {
+          upsertStandaloneShoppingState(payload.new);
+        }
+        rebuildShoppingListFromItems();
+        renderShoppingListButton();
+        renderShoppingList();
+        setSyncStatus('synced', 'Synced');
+      })
       .subscribe();
   }
 
@@ -576,6 +663,12 @@
       state.supabase = window.supabase.createClient(supabaseUrl, supabaseAnonKey);
       const ok = await cloudPullAll(true);
       if (ok) {
+        try {
+          await cloudPullShoppingListItems();
+        } catch (err) {
+          console.warn('Shopping list table is not ready:', err);
+          if (interactive) showToast('Run the latest supabase/schema.sql to sync shopping list items.');
+        }
         cloudSubscribeRealtime();
         if (interactive) showToast('Connected! Laptop & phone are now synced live.');
       } else if (interactive) {
@@ -1183,7 +1276,7 @@
 
         <div class="item-actions group-item-actions">
           <div class="reminder-strip ${remindersEnabled ? '' : 'paused'}" title="${remindersEnabled ? 'Expiry reminders on for this item' : 'Expiry reminders off for this item'}">
-            <button type="button" class="card-action-btn schedule-icon-btn notification-details-btn" data-expand="${escapeHtml(group.id)}" aria-label="${isScheduleExpanded ? 'Hide' : 'Show'} notification schedule for ${escapeHtml(item.name)}" title="${isScheduleExpanded ? 'Hide' : 'Show'} notification schedule">
+            <button type="button" class="card-action-btn schedule-icon-btn notification-details-btn ${isScheduleExpanded ? 'is-open' : ''}" data-expand="${escapeHtml(group.id)}" aria-label="${isScheduleExpanded ? 'Hide' : 'Show'} notification schedule for ${escapeHtml(item.name)}" title="${isScheduleExpanded ? 'Hide' : 'Show'} notification schedule">
               <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 0 1-3.46 0"/></svg>
             </button>
             <label class="switch" title="Toggle reminders for ${escapeHtml(item.name)} batches">
@@ -1557,7 +1650,9 @@
       renderShoppingList();
       openModal('shopping-list-modal');
     });
-    document.getElementById('open-schedule-btn').addEventListener('click', () => switchView('schedule'));
+    document.getElementById('open-schedule-btn').addEventListener('click', () => {
+      switchView(state.view === 'schedule' ? 'pantry' : 'schedule');
+    });
 
     document.getElementById('shopping-list-items').addEventListener('change', (e) => {
       const ordered = e.target.closest('[data-shopping-ordered]');
@@ -1565,6 +1660,20 @@
       removeFromShoppingList(ordered.dataset.shoppingOrdered);
       renderPantry();
       showToast('Removed from shopping list');
+    });
+    document.getElementById('shopping-list-add-form').addEventListener('submit', (e) => {
+      e.preventDefault();
+      const input = document.getElementById('shopping-list-new-item');
+      const name = input.value.trim();
+      if (!name) return;
+      if (!addStandaloneShoppingListItem(name)) {
+        showToast(`${name} is already on the shopping list`);
+        return;
+      }
+      input.value = '';
+      renderShoppingList();
+      renderPantry();
+      showToast(`${name} added to shopping list`);
     });
 
     document.getElementById('item-history-toggle').addEventListener('click', () => {
@@ -1593,8 +1702,15 @@
     document.getElementById('open-settings-btn').addEventListener('click', openSettingsModal);
     document.getElementById('sync-status-pill').addEventListener('click', () => {
       if (state.supabase) {
-        cloudPullAll(false).then((ok) => {
-          if (ok) showToast('Synced latest items from cloud.');
+        cloudPullAll(false).then(async (ok) => {
+          if (!ok) return;
+          try {
+            await cloudPullShoppingListItems();
+            showToast('Synced latest items from cloud.');
+          } catch (err) {
+            console.warn('Shopping list sync failed:', err);
+            showToast('Run the latest supabase/schema.sql to sync shopping list items.');
+          }
         });
       } else {
         openSettingsModal();

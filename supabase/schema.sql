@@ -40,6 +40,13 @@ alter table public.groceries add constraint groceries_disposition_check check (d
 alter table public.groceries add column if not exists closed_date date;
 alter table public.groceries add column if not exists shopping_list boolean not null default false;
 
+create table if not exists public.shopping_list_items (
+  id text primary key,
+  name text not null,
+  added_date date not null default current_date,
+  updated_at timestamptz not null default now()
+);
+
 -- Enable automatic updated_at timestamp
 create or replace function public.set_updated_at()
 returns trigger as $$
@@ -55,7 +62,21 @@ create trigger trg_groceries_updated_at
   for each row execute function public.set_updated_at();
 
 -- Enable Realtime sync across laptop & phone
-alter publication supabase_realtime add table public.groceries;
+do $$
+begin
+  if not exists (
+    select 1 from pg_publication_tables
+    where pubname = 'supabase_realtime' and schemaname = 'public' and tablename = 'groceries'
+  ) then
+    alter publication supabase_realtime add table public.groceries;
+  end if;
+  if not exists (
+    select 1 from pg_publication_tables
+    where pubname = 'supabase_realtime' and schemaname = 'public' and tablename = 'shopping_list_items'
+  ) then
+    alter publication supabase_realtime add table public.shopping_list_items;
+  end if;
+end $$;
 
 -- Enable Row Level Security (RLS)
 alter table public.groceries enable row level security;
@@ -68,6 +89,16 @@ grant select, insert, update, delete on table public.groceries to anon, authenti
 drop policy if exists "Allow personal read write" on public.groceries;
 create policy "Allow personal read write"
   on public.groceries
+  for all
+  to anon, authenticated
+  using (true)
+  with check (true);
+
+alter table public.shopping_list_items enable row level security;
+grant select, insert, update, delete on table public.shopping_list_items to anon, authenticated;
+drop policy if exists "Allow personal shopping list read write" on public.shopping_list_items;
+create policy "Allow personal shopping list read write"
+  on public.shopping_list_items
   for all
   to anon, authenticated
   using (true)

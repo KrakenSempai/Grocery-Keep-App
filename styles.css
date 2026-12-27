@@ -1037,6 +1037,11 @@ select:focus-visible {
 }
 
 .notification-details-btn svg { width: 16px; height: 16px; }
+.notification-details-btn.is-open {
+  color: var(--accent);
+  background: var(--accent-soft);
+  border-color: rgba(30, 86, 59, 0.25);
+}
 .group-item-actions { align-items: center; }
 .batches-toggle-btn { margin-left: auto; }
 .batches-toggle-btn svg { width: 14px; height: 14px; transition: transform 0.16s ease; }
@@ -1075,6 +1080,9 @@ select:focus-visible {
 
 .shopping-list-sheet { max-width: 480px; }
 .shopping-list-subtitle { margin: 3px 0 0; color: var(--ink-secondary); font-size: 12px; }
+.shopping-list-add-form { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 8px; margin-top: 13px; }
+.shopping-list-add-form input { min-width: 0; padding: 10px 12px; border: 1px solid var(--border-strong); border-radius: 11px; background: var(--surface); font-size: 13px; }
+.shopping-list-add-form .primary-cta { padding: 9px 15px; font-size: 13px; }
 .shopping-list-items { display: grid; gap: 8px; margin-top: 12px; }
 .shopping-list-item {
   display: flex;
