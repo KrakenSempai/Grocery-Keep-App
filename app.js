@@ -812,7 +812,7 @@
     const total = state.items.length;
     const soon = state.items.filter((i) => {
       const s = computeSchedule(i);
-      return s.daysLeft >= 0 && s.daysLeft <= 3;
+      return s.daysLeft >= 0 && s.daysLeft <= 5;
     }).length;
     const activeReminders = state.items.filter((i) => i.reminderEnabled && computeSchedule(i).daysLeft >= 0).length;
 
@@ -839,8 +839,8 @@
       .map((item) => ({ item, sched: computeSchedule(item) }))
       .filter(({ item, sched }) => {
         if (q && !item.name.toLowerCase().includes(q)) return false;
-        if (state.filter === 'soon') return sched.daysLeft >= 0 && sched.daysLeft <= 3;
-        if (state.filter === 'fresh') return sched.daysLeft > 3;
+        if (state.filter === 'soon') return sched.daysLeft >= 0 && sched.daysLeft <= 5;
+        if (state.filter === 'fresh') return sched.daysLeft > 5;
         if (state.filter === 'reminders') return item.reminderEnabled;
         if (state.filter === 'expired') return sched.daysLeft < 0;
         return true;
@@ -920,7 +920,7 @@
         : '';
 
       return `
-        <article class="item-card ${sched.status === 'expired' ? 'is-expired' : ''}" data-item-id="${item.id}">
+        <article class="item-card ${sched.status === 'expired' ? 'is-expired' : ''} ${sched.daysLeft >= 0 && sched.daysLeft <= 5 ? 'is-near-expiry' : sched.daysLeft > 5 && sched.daysLeft <= 15 ? 'is-upcoming-expiry' : ''}" data-item-id="${item.id}">
           <div class="item-main">
             <button type="button" class="item-thumb-btn" data-lightbox="${item.id}" aria-label="Preview photo of ${escapeHtml(item.name)}">
               ${thumbHtml}

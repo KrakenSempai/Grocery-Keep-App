@@ -549,6 +549,16 @@ select:focus-visible {
   background: #FCF8F7;
 }
 
+.item-card.is-near-expiry {
+  background: linear-gradient(135deg, #FFF1EC 0%, #FFFAF6 58%, #FFF8EC 100%);
+  border-color: #F0D5CA;
+}
+
+.item-card.is-upcoming-expiry {
+  background: linear-gradient(135deg, #FFF9D9 0%, #FFFDF1 62%, #FFFFFF 100%);
+  border-color: #EEE2AD;
+}
+
 .item-main {
   display: grid;
   grid-template-columns: 76px 1fr;
