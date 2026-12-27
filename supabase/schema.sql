@@ -13,9 +13,15 @@ create table if not exists public.groceries (
   mfg_provided boolean not null default false,
   expiry_date date not null,
   reminder_enabled boolean not null default true,
+  pack_status text not null default 'opened' check (pack_status in ('sealed', 'opened')),
   source text default 'photo',
   updated_at timestamptz not null default now()
 );
+
+-- Safe upgrade for projects that created the table before package status was added.
+alter table public.groceries add column if not exists pack_status text not null default 'opened';
+alter table public.groceries drop constraint if exists groceries_pack_status_check;
+alter table public.groceries add constraint groceries_pack_status_check check (pack_status in ('sealed', 'opened'));
 
 -- Enable automatic updated_at timestamp
 create or replace function public.set_updated_at()

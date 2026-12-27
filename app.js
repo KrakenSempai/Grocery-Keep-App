@@ -148,7 +148,7 @@
   }
 
   function intervalLabel(intervalDays) {
-    if (intervalDays === 1) return 'Every day';
+    if (intervalDays === 1) return 'Daily';
     return `Every ${intervalDays} days`;
   }
 
@@ -289,6 +289,7 @@
       mfg_provided: Boolean(item.mfgProvided),
       expiry_date: item.expiryDate,
       reminder_enabled: item.reminderEnabled !== false,
+      pack_status: item.packStatus === 'sealed' ? 'sealed' : 'opened',
       source: item.source || 'photo',
       updated_at: new Date().toISOString()
     };
@@ -305,6 +306,7 @@
       mfgProvided: Boolean(row.mfg_provided),
       expiryDate: row.expiry_date,
       reminderEnabled: row.reminder_enabled !== false,
+      packStatus: row.pack_status === 'sealed' ? 'sealed' : 'opened',
       source: row.source || 'cloud'
     };
   }
@@ -909,6 +911,7 @@
                 <span class="date-tag">Exp</span>
                 <span class="date-chip" style="font-weight:600;color:var(--ink);">${formatShortDate(sched.expiry)}</span>
               </div>
+              <span class="pack-status ${item.packStatus === 'sealed' ? 'sealed' : 'opened'}">${item.packStatus === 'sealed' ? 'Sealed pack' : 'Opened'}</span>
               <div class="life-bar" title="${sched.pctRemaining}% shelf life remaining">
                 <div class="life-fill ${sched.status}" style="width:${sched.pctRemaining}%"></div>
               </div>
@@ -924,8 +927,8 @@
                 </svg>
               </div>
               <div class="reminder-text">
-                <div class="reminder-rule">${intervalLabel(sched.intervalDays)} · ${notifyLabel} IST</div>
-                <div class="reminder-sub">${nextText} (${sched.totalDays}d ÷ 4)</div>
+                <div class="reminder-rule">Expiry notifications · ${notifyLabel} IST</div>
+                <div class="reminder-sub">${nextText}</div>
               </div>
             </div>
             <label class="switch" title="Toggle reminder for ${escapeHtml(item.name)}">
@@ -1139,6 +1142,7 @@
       document.getElementById('item-name-input').value = item.name;
       document.getElementById('item-start-date').value = item.startDate || item.addedDate || todayIST();
       document.getElementById('item-expiry-date').value = item.expiryDate;
+      document.getElementById('item-pack-status').value = item.packStatus === 'sealed' ? 'sealed' : 'opened';
       document.getElementById('item-reminder-toggle').checked = item.reminderEnabled !== false;
       state.capturedImageDataUrl = item.image || '';
       if (item.image) {
@@ -1154,6 +1158,7 @@
       document.getElementById('item-name-input').value = '';
       document.getElementById('item-start-date').value = todayIST();
       document.getElementById('item-expiry-date').value = addDays(todayIST(), 4);
+      document.getElementById('item-pack-status').value = 'opened';
       document.getElementById('item-reminder-toggle').checked = true;
       state.capturedImageDataUrl = '';
       previewWrap.classList.add('hidden');
@@ -1438,6 +1443,7 @@
       const startInput = document.getElementById('item-start-date').value;
       const expiryDate = document.getElementById('item-expiry-date').value;
       const reminderEnabled = document.getElementById('item-reminder-toggle').checked;
+      const packStatus = document.getElementById('item-pack-status').value;
 
       if (!name || !expiryDate) return;
 
@@ -1450,6 +1456,7 @@
           existing.mfgProvided = Boolean(startInput);
           existing.expiryDate = expiryDate;
           existing.reminderEnabled = reminderEnabled;
+          existing.packStatus = packStatus;
           if (state.capturedImageDataUrl) existing.image = state.capturedImageDataUrl;
           savedItem = existing;
         }
@@ -1466,6 +1473,7 @@
           mfgProvided: Boolean(startInput && startInput !== addedDate),
           expiryDate,
           reminderEnabled,
+          packStatus,
           source: state.capturedImageDataUrl ? 'photo' : 'manual'
         };
         state.items.unshift(savedItem);

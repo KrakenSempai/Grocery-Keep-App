@@ -576,7 +576,20 @@ select:focus-visible {
 
 .item-content {
   min-width: 0;
+  overflow-wrap: anywhere;
 }
+
+.pack-status {
+  display: inline-flex;
+  margin-top: 6px;
+  padding: 2px 7px;
+  border-radius: var(--radius-pill);
+  font-size: 10.5px;
+  font-weight: 650;
+}
+
+.pack-status.sealed { background: #e9f2ff; color: #315f9d; }
+.pack-status.opened { background: var(--surface-subtle); color: var(--ink-secondary); }
 
 .item-top-row {
   display: flex;
@@ -1554,5 +1567,34 @@ select:focus-visible {
   }
   .two-col {
     grid-template-columns: 1fr;
+  }
+  .item-card {
+    min-width: 0;
+    padding: 12px;
+  }
+  .item-main {
+    grid-template-columns: 60px minmax(0, 1fr);
+    gap: 10px;
+  }
+  .item-thumb-btn {
+    width: 60px;
+    height: 60px;
+  }
+  .item-top-row {
+    flex-wrap: wrap;
+    gap: 4px 8px;
+  }
+  .status-badge {
+    white-space: normal;
+  }
+  .item-actions {
+    align-items: flex-start;
+    flex-wrap: wrap;
+  }
+  .action-links {
+    min-width: 0;
+  }
+  .item-actions > [data-delete] {
+    margin-left: auto;
   }
 }

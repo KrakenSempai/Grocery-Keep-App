@@ -293,6 +293,17 @@
           </div>
         </div>
 
+        <div class="field">
+          <label for="item-pack-status">
+            <span>Package status</span>
+            <span class="field-hint">For packaged groceries</span>
+          </label>
+          <select id="item-pack-status">
+            <option value="sealed">Sealed pack</option>
+            <option value="opened">Opened</option>
+          </select>
+        </div>
+
         <div class="field" style="margin-top:-4px;">
           <div class="quick-chips">
             <button type="button" class="preset-chip" data-add-days="4">+4 days</button>
@@ -310,8 +321,8 @@
 
         <div class="field" style="display:flex;align-items:center;justify-content:space-between;background:var(--bg-elevated);padding:10px 12px;border-radius:12px;border:1px solid var(--border);">
           <div>
-            <div style="font-size:13.5px;font-weight:600;">Enable 10:00 AM IST Reminder</div>
-            <div class="field-hint">Repeats every 1/4 of shelf life until expiry</div>
+            <div style="font-size:13.5px;font-weight:600;">Expiry notification</div>
+            <div class="field-hint">On sends scheduled alerts; off sends none</div>
           </div>
           <label class="switch">
             <input id="item-reminder-toggle" type="checkbox" checked />
