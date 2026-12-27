@@ -709,16 +709,16 @@ select:focus-visible {
 .cart-add-btn {
   display: grid;
   place-items: center;
-  width: 28px;
-  height: 28px;
-  padding: 0;
+  width: 30px;
+  height: 30px;
+  padding: 5px;
   border: 1px solid var(--border);
   border-radius: 9px;
   background: rgba(255, 255, 255, 0.72);
   color: var(--accent);
 }
 
-.cart-add-btn svg { width: 15px; height: 15px; }
+.cart-add-btn svg { width: 18px; height: 18px; }
 .cart-add-btn.is-added { color: var(--ink-muted); background: var(--surface-subtle); }
 .cart-add-btn:disabled { cursor: default; }
 
@@ -739,7 +739,7 @@ select:focus-visible {
   white-space: nowrap;
   font-size: 11px;
 }
-.item-card-detail-row .cart-add-btn { width: 26px; height: 26px; flex: 0 0 26px; }
+.item-card-detail-row .cart-add-btn { width: 30px; height: 30px; flex: 0 0 30px; }
 
 .item-card-expiry-row {
   display: flex;
