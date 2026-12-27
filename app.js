@@ -1480,6 +1480,7 @@
     document.querySelectorAll('[data-view]').forEach((el) => {
       el.classList.toggle('active', el.dataset.view === view);
     });
+    document.getElementById('open-schedule-btn').classList.toggle('active', view === 'schedule');
 
     if (view === 'schedule') renderScheduleView();
   }
@@ -1496,6 +1497,11 @@
       renderShoppingList();
       openModal('shopping-list-modal');
     });
+    document.getElementById('nav-shopping-mobile').addEventListener('click', () => {
+      renderShoppingList();
+      openModal('shopping-list-modal');
+    });
+    document.getElementById('open-schedule-btn').addEventListener('click', () => switchView('schedule'));
 
     document.getElementById('shopping-list-items').addEventListener('change', (e) => {
       const ordered = e.target.closest('[data-shopping-ordered]');

@@ -266,6 +266,12 @@ select:focus-visible {
   color: var(--ink);
 }
 
+.icon-btn.active {
+  background: var(--accent-soft);
+  border-color: rgba(30, 86, 59, 0.22);
+  color: var(--accent);
+}
+
 .icon-btn:active {
   transform: scale(0.95);
 }
