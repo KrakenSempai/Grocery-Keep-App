@@ -41,7 +41,7 @@
 
       <div class="header-actions">
         <button id="sync-status-pill" class="sync-pill" title="Cloud Sync Status (tap to configure)" type="button">
-          <span class="sync-dot" aria-hidden="true"></span>
+          <svg class="sync-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 16.2A4.8 4.8 0 0 0 18 7h-1.2A6.2 6.2 0 0 0 5 8.8 4.2 4.2 0 0 0 5.2 17H19"/><path d="m8 13 4-4 4 4M12 9v9"/></svg>
           <span id="sync-status-text">Local</span>
         </button>
 
@@ -302,6 +302,14 @@
             <option value="sealed">Sealed pack</option>
             <option value="opened">Opened</option>
           </select>
+        </div>
+
+        <div class="field">
+          <label for="item-quantity">
+            <span id="item-quantity-label">Starting quantity</span>
+            <span class="field-hint">Update the remaining count as you use items</span>
+          </label>
+          <input id="item-quantity" type="number" min="0" step="1" value="1" required />
         </div>
 
         <div class="field" style="margin-top:-4px;">

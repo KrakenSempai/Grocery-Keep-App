@@ -276,6 +276,7 @@
     if (!pill || !text) return;
     pill.className = 'sync-pill' + (mode && mode !== 'local' ? ` ${mode}` : '');
     text.textContent = label;
+    pill.setAttribute('aria-label', mode === 'syncing' ? 'Syncing now' : `${label}. Tap to sync now`);
   }
 
   function itemToCloudRow(item) {
@@ -290,6 +291,7 @@
       expiry_date: item.expiryDate,
       reminder_enabled: item.reminderEnabled !== false,
       pack_status: item.packStatus === 'sealed' ? 'sealed' : 'opened',
+      quantity: item.quantity == null ? 1 : Math.max(0, Math.trunc(Number(item.quantity) || 0)),
       source: item.source || 'photo',
       updated_at: new Date().toISOString()
     };
@@ -307,6 +309,7 @@
       expiryDate: row.expiry_date,
       reminderEnabled: row.reminder_enabled !== false,
       packStatus: row.pack_status === 'sealed' ? 'sealed' : 'opened',
+      quantity: row.quantity == null ? 1 : Math.max(0, Math.trunc(Number(row.quantity) || 0)),
       source: row.source || 'cloud'
     };
   }
@@ -487,6 +490,30 @@
       el.style.transition = 'all 0.2s ease';
       setTimeout(() => el.remove(), 220);
     }, 3200);
+  }
+
+  function showUndoToast(message, onUndo, onExpire, duration = 5000) {
+    const container = document.getElementById('toast-container');
+    const el = document.createElement('div');
+    el.className = 'toast undo-toast';
+    const label = document.createElement('span');
+    label.className = 'toast-message';
+    label.textContent = message;
+    const undo = document.createElement('button');
+    undo.type = 'button';
+    undo.className = 'toast-undo-btn';
+    undo.textContent = 'Undo';
+    container.append(el);
+    el.append(label, undo);
+    const timer = setTimeout(() => {
+      onExpire();
+      el.remove();
+    }, duration);
+    undo.addEventListener('click', () => {
+      clearTimeout(timer);
+      onUndo();
+      el.remove();
+    }, { once: true });
   }
 
   function escapeHtml(str) {
@@ -862,8 +889,7 @@
           ? 'Completed'
           : sched.nextDate
             ? `Next: ${formatShortDate(sched.nextDate)}, ${notifyLabel} IST`
-            : `Final alert done`;
-
+            : 'Final alert done';
       const thumbHtml = item.image
         ? `<img src="${item.image}" alt="${escapeHtml(item.name)}" />`
         : `<span class="thumb-placeholder">${item.emoji || '🛒'}</span>`;
@@ -912,25 +938,20 @@
                 <span class="date-chip" style="font-weight:600;color:var(--ink);">${formatShortDate(sched.expiry)}</span>
               </div>
               <span class="pack-status ${item.packStatus === 'sealed' ? 'sealed' : 'opened'}">${item.packStatus === 'sealed' ? 'Sealed pack' : 'Opened'}</span>
+              <span class="quantity-status">${Math.max(0, Number(item.quantity ?? 1))} remaining</span>
               <div class="life-bar" title="${sched.pctRemaining}% shelf life remaining">
                 <div class="life-fill ${sched.status}" style="width:${sched.pctRemaining}%"></div>
               </div>
             </div>
           </div>
 
-          <div class="reminder-strip ${item.reminderEnabled ? '' : 'paused'}">
-            <div class="reminder-meta">
-              <div class="reminder-icon" aria-hidden="true">
-                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                  <path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"/>
-                  <path d="M13.73 21a2 2 0 0 1-3.46 0"/>
-                </svg>
-              </div>
-              <div class="reminder-text">
-                <div class="reminder-rule">Expiry notifications · ${notifyLabel} IST</div>
-                <div class="reminder-sub">${nextText}</div>
-              </div>
-            </div>
+          <div class="reminder-strip ${item.reminderEnabled ? '' : 'paused'}" title="${item.reminderEnabled ? `Next alert: ${nextText}` : 'Notifications off'}">
+            <span class="reminder-icon" aria-hidden="true">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"/>
+                <path d="M13.73 21a2 2 0 0 1-3.46 0"/>
+              </svg>
+            </span>
             <label class="switch" title="Toggle reminder for ${escapeHtml(item.name)}">
               <input type="checkbox" data-toggle-reminder="${item.id}" ${item.reminderEnabled ? 'checked' : ''} />
               <span class="slider"></span>
@@ -972,6 +993,7 @@
           if (target && val) {
             target.name = val;
             saveItems();
+            cloudUpsertItem(target);
             showToast(`Renamed to "${val}"`);
           }
           state.editingNameId = null;
@@ -1140,6 +1162,8 @@
       saveBtn.textContent = 'Save Changes';
       document.getElementById('edit-item-id').value = item.id;
       document.getElementById('item-name-input').value = item.name;
+      document.getElementById('item-quantity-label').textContent = 'Quantity remaining';
+      document.getElementById('item-quantity').value = Math.max(0, Number(item.quantity ?? 1));
       document.getElementById('item-start-date').value = item.startDate || item.addedDate || todayIST();
       document.getElementById('item-expiry-date').value = item.expiryDate;
       document.getElementById('item-pack-status').value = item.packStatus === 'sealed' ? 'sealed' : 'opened';
@@ -1156,6 +1180,8 @@
       saveBtn.textContent = 'Add Item to Pantry';
       document.getElementById('edit-item-id').value = '';
       document.getElementById('item-name-input').value = '';
+      document.getElementById('item-quantity-label').textContent = 'Starting quantity';
+      document.getElementById('item-quantity').value = '1';
       document.getElementById('item-start-date').value = todayIST();
       document.getElementById('item-expiry-date').value = addDays(todayIST(), 4);
       document.getElementById('item-pack-status').value = 'opened';
@@ -1357,14 +1383,21 @@
       const delBtn = e.target.closest('[data-delete]');
       if (delBtn) {
         const id = delBtn.dataset.delete;
-        const item = state.items.find((i) => i.id === id);
+        const itemIndex = state.items.findIndex((i) => i.id === id);
+        const item = state.items[itemIndex];
         if (!item) return;
         state.items = state.items.filter((i) => i.id !== id);
         saveItems();
-        cloudDeleteItem(id);
         renderPantry();
         renderScheduleView();
-        showToast(`Removed "${item.name}"`);
+        showUndoToast(`Removed "${item.name}"`, () => {
+          state.items.splice(Math.min(itemIndex, state.items.length), 0, item);
+          saveItems();
+          cloudUpsertItem(item);
+          renderPantry();
+          renderScheduleView();
+          showToast(`Restored "${item.name}"`);
+        }, () => cloudDeleteItem(id));
       }
     });
 
@@ -1444,6 +1477,7 @@
       const expiryDate = document.getElementById('item-expiry-date').value;
       const reminderEnabled = document.getElementById('item-reminder-toggle').checked;
       const packStatus = document.getElementById('item-pack-status').value;
+      const quantity = Math.max(0, Math.trunc(Number(document.getElementById('item-quantity').value)));
 
       if (!name || !expiryDate) return;
 
@@ -1457,6 +1491,7 @@
           existing.expiryDate = expiryDate;
           existing.reminderEnabled = reminderEnabled;
           existing.packStatus = packStatus;
+          existing.quantity = quantity;
           if (state.capturedImageDataUrl) existing.image = state.capturedImageDataUrl;
           savedItem = existing;
         }
@@ -1474,6 +1509,7 @@
           expiryDate,
           reminderEnabled,
           packStatus,
+          quantity,
           source: state.capturedImageDataUrl ? 'photo' : 'manual'
         };
         state.items.unshift(savedItem);

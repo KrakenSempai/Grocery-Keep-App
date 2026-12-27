@@ -178,7 +178,21 @@ select:focus-visible {
   color: var(--ink-muted);
   white-space: nowrap;
   transition: background 0.15s ease, color 0.15s ease, border-color 0.15s ease;
+  width: 34px;
+  height: 34px;
+  justify-content: center;
+  padding: 0;
 }
+
+.sync-icon {
+  width: 18px;
+  height: 18px;
+  flex: 0 0 auto;
+}
+
+#sync-status-text { display: none; }
+.sync-pill.syncing { width: auto; padding: 0 10px; }
+.sync-pill.syncing #sync-status-text { display: inline; }
 
 .sync-pill:hover {
   background: var(--surface-subtle);
@@ -591,6 +605,17 @@ select:focus-visible {
 .pack-status.sealed { background: #e9f2ff; color: #315f9d; }
 .pack-status.opened { background: var(--surface-subtle); color: var(--ink-secondary); }
 
+.quantity-status {
+  display: inline-flex;
+  margin: 6px 0 0 5px;
+  padding: 2px 7px;
+  border-radius: var(--radius-pill);
+  background: var(--surface-subtle);
+  color: var(--ink-secondary);
+  font-size: 10.5px;
+  font-weight: 650;
+}
+
 .item-top-row {
   display: flex;
   align-items: flex-start;
@@ -726,14 +751,14 @@ select:focus-visible {
 /* Automation Reminder Strip inside card */
 .reminder-strip {
   margin-top: 12px;
-  padding: 9px 11px;
-  border-radius: 12px;
+  padding: 7px 9px;
+  border-radius: 11px;
   background: var(--bg-elevated);
   border: 1px solid var(--border);
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 10px;
+  gap: 8px;
 }
 
 .reminder-strip.paused {
@@ -748,9 +773,9 @@ select:focus-visible {
 }
 
 .reminder-icon {
-  width: 28px;
-  height: 28px;
-  border-radius: 8px;
+  width: 26px;
+  height: 26px;
+  border-radius: 7px;
   background: var(--accent-soft);
   color: var(--accent);
   display: grid;
@@ -764,8 +789,8 @@ select:focus-visible {
 }
 
 .reminder-icon svg {
-  width: 14px;
-  height: 14px;
+  width: 16px;
+  height: 16px;
 }
 
 .reminder-text {
@@ -873,6 +898,11 @@ select:focus-visible {
 .card-action-btn.danger:hover {
   background: var(--urgent-soft);
   color: var(--urgent);
+}
+
+.card-action-btn.danger {
+  color: var(--urgent);
+  background: var(--urgent-soft);
 }
 
 .card-action-btn svg {
@@ -1225,6 +1255,8 @@ select:focus-visible {
   width: 100%;
   max-width: 520px;
   max-height: 92vh;
+  max-height: calc(100dvh - 24px - env(safe-area-inset-top, 0px) - var(--safe-bottom));
+  min-height: 0;
   overflow-y: auto;
   background: var(--surface);
   border-radius: 24px 24px 0 0;
@@ -1469,6 +1501,14 @@ select:focus-visible {
   animation: toastIn 0.22s ease;
 }
 
+.undo-toast .toast-message { flex: 1; min-width: 0; }
+.toast-undo-btn {
+  color: #A9E8C8;
+  font-size: 13px;
+  font-weight: 750;
+  padding: 3px 4px;
+}
+
 @keyframes toastIn {
   from { opacity: 0; transform: translateY(-10px); }
   to { opacity: 1; transform: translateY(0); }
@@ -1550,6 +1590,27 @@ select:focus-visible {
 }
 
 @media (max-width: 640px) {
+  .toast-container { top: 112px; }
+  .header-inner {
+    flex-wrap: wrap;
+    gap: 8px 12px;
+  }
+  .brand { flex: 1 1 auto; }
+  .header-actions {
+    width: 100%;
+    justify-content: flex-end;
+    flex-wrap: wrap;
+  }
+  .modal-backdrop {
+    align-items: center;
+    padding: max(12px, env(safe-area-inset-top, 0px)) 0 max(12px, var(--safe-bottom));
+  }
+  .modal-sheet {
+    max-height: calc(100vh - 24px);
+    max-height: calc(100dvh - 24px - env(safe-area-inset-top, 0px) - var(--safe-bottom));
+    border-radius: 22px;
+    padding-top: 16px;
+  }
   .summary-row {
     grid-template-columns: repeat(2, 1fr);
   }
