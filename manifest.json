@@ -1,0 +1,18 @@
+{
+  "name": "FreshKeep — Grocery Expiry Tracker",
+  "short_name": "FreshKeep",
+  "description": "Snap grocery photos, track mfg & expiry dates, and automate repeating 1/4 shelf-life reminders at 10:00 AM IST.",
+  "start_url": "./index.html",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#F8F6F1",
+  "theme_color": "#1F5A3E",
+  "icons": [
+    {
+      "src": "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 192 192'%3E%3Crect width='192' height='192' rx='44' fill='%231F5A3E'/%3E%3Cpath d='M96 42c-22 14-38 38-38 66 0 23 17 42 38 42s38-19 38-42c0-28-16-52-38-66z' fill='%23E8F3EC'/%3E%3Cpath d='M96 58v78M96 86l18-14M96 106L78 92' stroke='%231F5A3E' stroke-width='7' stroke-linecap='round' fill='none'/%3E%3C/svg%3E",
+      "sizes": "192x192",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}

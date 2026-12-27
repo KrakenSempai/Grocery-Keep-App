@@ -1,0 +1,26 @@
+name: FreshKeep Daily 10 AM IST Reminders
+
+on:
+  schedule:
+    # 04:30 UTC == 10:00 AM IST (Asia/Kolkata, UTC+05:30)
+    - cron: '30 4 * * *'
+  workflow_dispatch: # Lets you test notifications anytime with 1 click
+
+jobs:
+  send-reminders:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+
+      - name: Run 1/4 expiry check and send ntfy push alerts
+        env:
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_KEY: ${{ secrets.SUPABASE_KEY }}
+          NTFY_TOPIC: ${{ secrets.NTFY_TOPIC }}
+        run: node automation/check-expiry.js

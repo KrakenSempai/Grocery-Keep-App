@@ -1,0 +1,6 @@
+*.b64
+.DS_Store
+node_modules/
+groceries.json
+.env
+.env.local
