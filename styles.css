@@ -672,6 +672,13 @@ select:focus-visible {
 .quantity-control span { min-width: 28px; text-align: center; line-height: 1.1; }
 .quantity-control strong { font-size: 12px; }
 
+.group-batch-summary {
+  margin-top: 3px;
+  color: var(--ink-secondary);
+  font-size: 12px;
+  font-weight: 550;
+}
+
 .item-top-row {
   display: flex;
   align-items: flex-start;
@@ -976,6 +983,44 @@ select:focus-visible {
 .schedule-icon-btn svg {
   width: 17px;
   height: 17px;
+}
+
+.notification-details-btn svg { width: 16px; height: 16px; }
+.group-item-actions { align-items: center; }
+.batches-toggle-btn { margin-left: auto; }
+.batches-toggle-btn svg { width: 14px; height: 14px; transition: transform 0.16s ease; }
+.batches-toggle-btn[aria-expanded="true"] svg { transform: rotate(180deg); }
+
+.group-batches-drawer {
+  display: grid;
+  gap: 8px;
+  margin-top: 10px;
+}
+
+.batch-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 10px 11px;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: rgba(255, 255, 255, 0.68);
+}
+
+.batch-row-main { min-width: 0; flex: 1; }
+.batch-row-heading, .batch-row-details { display: flex; align-items: center; gap: 8px; }
+.batch-row-heading { justify-content: space-between; }
+.batch-row-heading strong { font-size: 12px; }
+.batch-row-details { flex-wrap: wrap; margin-top: 6px; color: var(--ink-secondary); font-size: 11px; }
+.batch-row-details .pack-status { font-size: 10px; }
+.batch-row-details .quantity-control { margin-top: 0; }
+.batch-row-actions { display: flex; align-items: center; gap: 3px; }
+
+.group-schedule-batch + .group-schedule-batch {
+  margin-top: 10px;
+  padding-top: 10px;
+  border-top: 1px solid var(--border);
 }
 
 /* Expanded Schedule Timeline */
@@ -1761,6 +1806,9 @@ select:focus-visible {
     align-items: flex-start;
     flex-wrap: wrap;
   }
+  .group-item-actions { align-items: center; }
+  .batch-row { align-items: stretch; flex-direction: column; }
+  .batch-row-actions { justify-content: flex-end; }
   .action-links {
     min-width: 0;
   }

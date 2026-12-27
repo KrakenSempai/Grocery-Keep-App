@@ -220,6 +220,7 @@
     filter: 'all',
     search: '',
     expandedId: null,
+    expandedBatchesId: null,
     editingNameId: null,
     capturedImageDataUrl: '',
     liveStream: null,
@@ -927,6 +928,166 @@
     return `${daysLeft} days left`;
   }
 
+  function itemNameKey(name) {
+    return String(name || '').trim().replace(/\s+/g, ' ').toLocaleLowerCase();
+  }
+
+  function changeItemQuantity(item, step) {
+    if (!item || !isActiveItem(item)) return null;
+    if (item.expiryDate < todayIST()) {
+      item.disposition = 'thrown';
+      item.closedDate = todayIST();
+      item.reminderEnabled = false;
+    } else {
+      item.quantity = Math.max(0, Number(item.quantity ?? 1) + step);
+      item.initialQuantity = Math.max(Number(item.initialQuantity ?? item.quantity), item.quantity);
+      if (item.quantity === 0) {
+        item.disposition = 'used';
+        item.closedDate = todayIST();
+        item.reminderEnabled = false;
+      }
+    }
+    saveItems();
+    cloudUpsertItem(item);
+    return item;
+  }
+
+  function groupPantryRows(rows) {
+    const groups = [];
+    const byName = new Map();
+    rows.forEach((row) => {
+      const key = itemNameKey(row.item.name);
+      if (!byName.has(key)) {
+        const group = { key, id: key, rows: [] };
+        byName.set(key, group);
+        groups.push(group);
+      }
+      byName.get(key).rows.push(row);
+    });
+    return groups;
+  }
+
+  function renderPantryGroup(group, notifyLabel) {
+    const { rows } = group;
+    const { item, sched } = rows[0];
+    const isScheduleExpanded = state.expandedId === group.id;
+    const isBatchesExpanded = state.expandedBatchesId === group.id;
+    const isEditingName = state.editingNameId === group.id;
+    const totalQuantity = rows.reduce((sum, row) => sum + Math.max(0, Number(row.item.quantity ?? 1)), 0);
+    const remindersEnabled = rows.every((row) => row.item.reminderEnabled !== false);
+    const photoItem = rows.find((row) => row.item.image)?.item || item;
+    const batchCount = rows.length;
+    const batchesLabel = `${batchCount} expiry batch${batchCount === 1 ? '' : 'es'} · ${totalQuantity} pack${totalQuantity === 1 ? '' : 's'}`;
+    const nearestText = sched.daysLeft < 0 ? 'Expired' : `${statusBadgeText(sched.daysLeft)}`;
+    const cardTone = sched.daysLeft >= 0 && sched.daysLeft <= 5
+      ? 'is-near-expiry'
+      : sched.daysLeft > 5 && sched.daysLeft <= 15 ? 'is-upcoming-expiry' : '';
+
+    const nameHtml = isEditingName
+      ? `<input type="text" class="inline-name-input" data-inline-input="${escapeHtml(group.id)}" value="${escapeHtml(item.name)}" aria-label="Edit item name" />`
+      : `<h3 class="item-name" data-edit-name="${escapeHtml(group.id)}" title="Tap to edit name">${escapeHtml(item.name)}</h3>
+         <button type="button" class="inline-edit-btn" data-edit-name="${escapeHtml(group.id)}" aria-label="Edit name" title="Edit name">
+           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"/><path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg>
+         </button>`;
+
+    const scheduleDetails = isScheduleExpanded ? `
+      <div class="item-schedule-drawer">
+        ${rows.map(({ item: batchItem, sched: batchSched }, index) => `
+          <div class="group-schedule-batch">
+            <div class="drawer-head">
+              <span>Repeating ${notifyLabel} IST alerts · Batch ${index + 1} · Expires ${formatShortDate(batchItem.expiryDate)}</span>
+              <span class="drawer-formula">${batchSched.totalDays}d ÷ 4 = every ${batchSched.intervalDays}d</span>
+            </div>
+            <div class="date-chip-list">
+              ${batchSched.dates.map((date) => {
+                const isNext = date === batchSched.nextDate;
+                const isPast = date < todayIST();
+                return `<span class="sched-pill ${isNext ? 'next' : isPast ? 'past' : ''}">${formatShortDate(date)}${isNext ? ' · Next' : ''}</span>`;
+              }).join('')}
+            </div>
+          </div>
+        `).join('')}
+      </div>` : '';
+
+    const batchDetails = isBatchesExpanded ? `
+      <div class="group-batches-drawer">
+        ${rows.map(({ item: batchItem, sched: batchSched }, index) => `
+          <article class="batch-row">
+            <div class="batch-row-main">
+              <div class="batch-row-heading">
+                <strong>Batch ${index + 1}</strong>
+                <span class="status-badge ${batchSched.status}">${statusBadgeText(batchSched.daysLeft)}</span>
+              </div>
+              <div class="batch-row-details">
+                <span>Expires ${formatPrettyDate(batchItem.expiryDate)}</span>
+                <span class="pack-status ${batchItem.packStatus === 'sealed' ? 'sealed' : 'opened'}">${batchItem.packStatus === 'sealed' ? 'Sealed pack' : 'Opened'}</span>
+                <div class="quantity-control" role="group" aria-label="${escapeHtml(item.name)} batch ${index + 1} quantity">
+                  <button type="button" data-quantity-step="-1" data-quantity-id="${batchItem.id}" aria-label="Use one ${escapeHtml(item.name)} from batch ${index + 1}">−</button>
+                  <span><strong>${Math.max(0, Number(batchItem.quantity ?? 1))}</strong></span>
+                  <button type="button" data-quantity-step="1" data-quantity-id="${batchItem.id}" aria-label="Add one ${escapeHtml(item.name)} to batch ${index + 1}">+</button>
+                </div>
+              </div>
+            </div>
+            <div class="batch-row-actions">
+              <button type="button" class="card-action-btn" data-export-ics="${batchItem.id}">.ics</button>
+              <button type="button" class="card-action-btn" data-edit-full="${batchItem.id}">Edit</button>
+              <button type="button" class="card-action-btn danger" data-delete="${batchItem.id}" aria-label="Delete ${escapeHtml(item.name)} batch ${index + 1}">Delete</button>
+            </div>
+          </article>
+        `).join('')}
+      </div>` : '';
+
+    return `
+      <article class="item-card ${sched.status === 'expired' ? 'is-expired' : ''} ${cardTone}" data-item-id="${escapeHtml(group.id)}">
+        <div class="item-main">
+          <button type="button" class="item-thumb-btn" data-lightbox="${photoItem.id}" aria-label="Preview photo of ${escapeHtml(item.name)}">
+            ${photoItem.image ? `<img src="${photoItem.image}" alt="${escapeHtml(item.name)}" />` : `<span class="thumb-placeholder">${item.emoji || '🛒'}</span>`}
+          </button>
+          <div class="item-content">
+            <div class="item-top-row">
+              <div class="item-name-group">${nameHtml}</div>
+              <span class="status-badge ${sched.status}">${nearestText}</span>
+            </div>
+            <div class="group-batch-summary">${batchesLabel}</div>
+            <div class="item-dates">
+              <span class="date-tag">Nearest expiry</span>
+              <span class="date-chip" style="font-weight:600;color:var(--ink);">${formatShortDate(sched.expiry)}</span>
+            </div>
+            <div class="item-meta-row">
+              <div class="quantity-control" role="group" aria-label="${escapeHtml(item.name)} total quantity">
+                <button type="button" data-group-quantity-step="-1" data-group-id="${escapeHtml(group.id)}" aria-label="Use one ${escapeHtml(item.name)} pack">−</button>
+                <span><strong>${totalQuantity}</strong></span>
+                <button type="button" data-group-quantity-step="1" data-group-id="${escapeHtml(group.id)}" aria-label="Add one ${escapeHtml(item.name)} pack">+</button>
+              </div>
+            </div>
+            <div class="life-bar" title="${sched.pctRemaining}% shelf life remaining">
+              <div class="life-fill ${sched.status}" style="width:${sched.pctRemaining}%"></div>
+            </div>
+          </div>
+        </div>
+
+        ${scheduleDetails}
+        ${batchDetails}
+
+        <div class="item-actions group-item-actions">
+          <div class="reminder-strip ${remindersEnabled ? '' : 'paused'}" title="${remindersEnabled ? 'Expiry reminders on for this item' : 'Expiry reminders off for this item'}">
+            <button type="button" class="card-action-btn schedule-icon-btn notification-details-btn" data-expand="${escapeHtml(group.id)}" aria-label="${isScheduleExpanded ? 'Hide' : 'Show'} notification schedule for ${escapeHtml(item.name)}" title="${isScheduleExpanded ? 'Hide' : 'Show'} notification schedule">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 0 1-3.46 0"/></svg>
+            </button>
+            <label class="switch" title="Toggle reminders for ${escapeHtml(item.name)} batches">
+              <input type="checkbox" data-toggle-reminder="${escapeHtml(group.id)}" aria-label="Expiry notifications for ${escapeHtml(item.name)}" ${remindersEnabled ? 'checked' : ''} />
+              <span class="slider"></span>
+            </label>
+          </div>
+          <button type="button" class="card-action-btn batches-toggle-btn" data-expand-batches="${escapeHtml(group.id)}" aria-expanded="${isBatchesExpanded}">
+            ${isBatchesExpanded ? 'Hide batches' : `View all ${batchCount} batch${batchCount === 1 ? '' : 'es'}`}
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"/></svg>
+          </button>
+        </div>
+      </article>
+    `;
+  }
+
   function renderPantry() {
     archiveExpiredItems();
     renderItemHistory();
@@ -952,126 +1113,37 @@
     }
 
     const notifyLabel = formatTime12(state.settings.notifyTime);
+    const groups = groupPantryRows(rows);
+    groups.forEach((group) => {
+      group.rows = state.items
+        .filter((item) => isActiveItem(item) && itemNameKey(item.name) === group.key)
+        .map((item) => ({ item, sched: computeSchedule(item) }))
+        .sort((a, b) => a.sched.daysLeft - b.sched.daysLeft);
+    });
+    grid.innerHTML = groups.map((group) => renderPantryGroup(group, notifyLabel)).join('');
 
-    grid.innerHTML = rows.map(({ item, sched }) => {
-      const isExpanded = state.expandedId === item.id;
-      const isEditingName = state.editingNameId === item.id;
-      const startLabel = item.mfgProvided ? 'Mfg' : 'Added';
-      const nextText = !item.reminderEnabled
-        ? 'Paused'
-        : sched.daysLeft < 0
-          ? 'Completed'
-          : sched.nextDate
-            ? `Next: ${formatShortDate(sched.nextDate)}, ${notifyLabel} IST`
-            : 'Final alert done';
-      const thumbHtml = item.image
-        ? `<img src="${item.image}" alt="${escapeHtml(item.name)}" />`
-        : `<span class="thumb-placeholder">${item.emoji || '🛒'}</span>`;
-
-      const nameHtml = isEditingName
-        ? `<input type="text" class="inline-name-input" data-inline-input="${item.id}" value="${escapeHtml(item.name)}" aria-label="Edit item name" />`
-        : `<h3 class="item-name" data-edit-name="${item.id}" title="Tap to edit name">${escapeHtml(item.name)}</h3>
-           <button type="button" class="inline-edit-btn" data-edit-name="${item.id}" aria-label="Edit name" title="Edit name">
-             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"/><path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg>
-           </button>`;
-
-      const scheduleChips = isExpanded
-        ? `
-          <div class="item-schedule-drawer">
-            <div class="drawer-head">
-              <span>Repeating ${notifyLabel} IST Alerts</span>
-              <span class="drawer-formula">${sched.totalDays}d ÷ 4 = every ${sched.intervalDays}d</span>
-            </div>
-            <div class="date-chip-list">
-              ${sched.dates.map((d) => {
-                const isNext = d === sched.nextDate;
-                const isPast = d < todayIST();
-                return `<span class="sched-pill ${isNext ? 'next' : isPast ? 'past' : ''}">${formatShortDate(d)}${isNext ? ' · Next' : ''}</span>`;
-              }).join('')}
-            </div>
-          </div>
-        `
-        : '';
-
-      return `
-        <article class="item-card ${sched.status === 'expired' ? 'is-expired' : ''} ${sched.daysLeft >= 0 && sched.daysLeft <= 5 ? 'is-near-expiry' : sched.daysLeft > 5 && sched.daysLeft <= 15 ? 'is-upcoming-expiry' : ''}" data-item-id="${item.id}">
-          <div class="item-main">
-            <button type="button" class="item-thumb-btn" data-lightbox="${item.id}" aria-label="Preview photo of ${escapeHtml(item.name)}">
-              ${thumbHtml}
-            </button>
-            <div class="item-content">
-              <div class="item-top-row">
-                <div class="item-name-group">${nameHtml}</div>
-                <span class="status-badge ${sched.status}">${statusBadgeText(sched.daysLeft)}</span>
-              </div>
-              <div class="item-dates">
-                <span class="date-tag">${startLabel}</span>
-                <span class="date-chip">${formatShortDate(sched.start)}</span>
-                <span style="color:var(--ink-muted);">→</span>
-                <span class="date-tag">Exp</span>
-                <span class="date-chip" style="font-weight:600;color:var(--ink);">${formatShortDate(sched.expiry)}</span>
-              </div>
-              <div class="item-meta-row">
-                <span class="pack-status ${item.packStatus === 'sealed' ? 'sealed' : 'opened'}">${item.packStatus === 'sealed' ? 'Sealed pack' : 'Opened'}</span>
-                <div class="quantity-control" role="group" aria-label="${escapeHtml(item.name)} quantity">
-                  <button type="button" data-quantity-step="-1" data-quantity-id="${item.id}" aria-label="Use one ${escapeHtml(item.name)}">−</button>
-                  <span><strong>${Math.max(0, Number(item.quantity ?? 1))}</strong></span>
-                  <button type="button" data-quantity-step="1" data-quantity-id="${item.id}" aria-label="Add one ${escapeHtml(item.name)}">+</button>
-                </div>
-              </div>
-              <div class="life-bar" title="${sched.pctRemaining}% shelf life remaining">
-                <div class="life-fill ${sched.status}" style="width:${sched.pctRemaining}%"></div>
-              </div>
-            </div>
-          </div>
-
-          ${scheduleChips}
-
-          <div class="item-actions">
-            <div class="action-links">
-              <button type="button" class="card-action-btn schedule-icon-btn" data-expand="${item.id}" aria-label="${isExpanded ? 'Hide' : 'Show'} reminder history" title="${isExpanded ? 'Hide' : 'Show'} reminder history">
-                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/><path d="M12 7v5l3 2"/></svg>
-              </button>
-              <div class="reminder-strip ${item.reminderEnabled ? '' : 'paused'}" title="${item.reminderEnabled ? `Next alert: ${nextText}` : 'Notifications off'}">
-                <span class="reminder-icon" aria-hidden="true">
-                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                    <path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"/>
-                    <path d="M13.73 21a2 2 0 0 1-3.46 0"/>
-                  </svg>
-                </span>
-                <label class="switch" title="Toggle reminder for ${escapeHtml(item.name)}">
-                  <input type="checkbox" data-toggle-reminder="${item.id}" aria-label="Expiry notifications for ${escapeHtml(item.name)}" ${item.reminderEnabled ? 'checked' : ''} />
-                  <span class="slider"></span>
-                </label>
-              </div>
-              <button type="button" class="card-action-btn" data-export-ics="${item.id}">
-                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="4" width="18" height="18" rx="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg>
-                .ics
-              </button>
-              <button type="button" class="card-action-btn" data-edit-full="${item.id}">
-                Edit
-              </button>
-            </div>
-            <button type="button" class="card-action-btn danger" data-delete="${item.id}" aria-label="Delete ${escapeHtml(item.name)}">
-              Delete
-            </button>
-          </div>
-        </article>
-      `;
-    }).join('');
+    grid.querySelectorAll('[data-toggle-reminder]').forEach((toggle) => {
+      const group = groups.find((entry) => entry.id === toggle.dataset.toggleReminder);
+      if (!group) return;
+      const reminders = group.rows.map((row) => row.item.reminderEnabled !== false);
+      toggle.indeterminate = reminders.some(Boolean) && !reminders.every(Boolean);
+    });
 
     if (state.editingNameId) {
-      const inp = grid.querySelector(`[data-inline-input="${state.editingNameId}"]`);
+      const inp = Array.from(grid.querySelectorAll('[data-inline-input]'))
+        .find((input) => input.dataset.inlineInput === state.editingNameId);
       if (inp) {
         inp.focus();
         inp.select();
         const commit = () => {
           const val = inp.value.trim();
-          const target = state.items.find((i) => i.id === state.editingNameId);
+          const target = state.items.find((i) => itemNameKey(i.name) === state.editingNameId);
           if (target && val) {
-            target.name = val;
+            const key = itemNameKey(target.name);
+            const matchingItems = state.items.filter((item) => isActiveItem(item) && itemNameKey(item.name) === key);
+            matchingItems.forEach((item) => { item.name = val; });
             saveItems();
-            cloudUpsertItem(target);
+            matchingItems.forEach(cloudUpsertItem);
             showToast(`Renamed to "${val}"`);
           }
           state.editingNameId = null;
@@ -1436,34 +1508,39 @@
         return;
       }
 
+      const groupQuantityBtn = e.target.closest('[data-group-quantity-step]');
+      if (groupQuantityBtn) {
+        const step = Number(groupQuantityBtn.dataset.groupQuantityStep);
+        const batches = state.items
+          .filter((item) => isActiveItem(item) && itemNameKey(item.name) === groupQuantityBtn.dataset.groupId)
+          .sort((a, b) => a.expiryDate.localeCompare(b.expiryDate));
+        const target = step < 0 ? batches.find((item) => Number(item.quantity ?? 1) > 0) : batches[0];
+        const changed = changeItemQuantity(target, step);
+        if (!changed) return;
+        renderPantry();
+        renderScheduleView();
+        if (changed.disposition === 'used') showToast(`${changed.name} batch marked as used before expiry.`);
+        if (changed.disposition === 'thrown') showToast(`${changed.name} batch moved to thrown item history.`);
+        return;
+      }
+
       const quantityBtn = e.target.closest('[data-quantity-step]');
       if (quantityBtn) {
         const item = state.items.find((i) => i.id === quantityBtn.dataset.quantityId);
-        if (!item || !isActiveItem(item)) return;
-        if (item.expiryDate < todayIST()) {
-          item.disposition = 'thrown';
-          item.closedDate = todayIST();
-          item.reminderEnabled = false;
-          saveItems();
-          cloudUpsertItem(item);
-          renderPantry();
-          renderScheduleView();
-          return;
-        }
-
-        const quantity = Math.max(0, Number(item.quantity ?? 1) + Number(quantityBtn.dataset.quantityStep));
-        item.quantity = quantity;
-        item.initialQuantity = Math.max(Number(item.initialQuantity ?? quantity), quantity);
-        if (quantity === 0) {
-          item.disposition = 'used';
-          item.closedDate = todayIST();
-          item.reminderEnabled = false;
-        }
-        saveItems();
-        cloudUpsertItem(item);
+        const changed = changeItemQuantity(item, Number(quantityBtn.dataset.quantityStep));
+        if (!changed) return;
         renderPantry();
         renderScheduleView();
-        if (quantity === 0) showToast(`${item.name} marked as used before expiry.`);
+        if (changed.disposition === 'used') showToast(`${changed.name} batch marked as used before expiry.`);
+        if (changed.disposition === 'thrown') showToast(`${changed.name} batch moved to thrown item history.`);
+        return;
+      }
+
+      const batchesToggle = e.target.closest('[data-expand-batches]');
+      if (batchesToggle) {
+        const id = batchesToggle.dataset.expandBatches;
+        state.expandedBatchesId = state.expandedBatchesId === id ? null : id;
+        renderPantry();
         return;
       }
 
@@ -1523,14 +1600,14 @@
     document.getElementById('items-grid').addEventListener('change', (e) => {
       const toggle = e.target.closest('[data-toggle-reminder]');
       if (!toggle) return;
-      const item = state.items.find((i) => i.id === toggle.dataset.toggleReminder);
-      if (item) {
-        item.reminderEnabled = toggle.checked;
+      const items = state.items.filter((item) => isActiveItem(item) && itemNameKey(item.name) === toggle.dataset.toggleReminder);
+      if (items.length) {
+        items.forEach((item) => { item.reminderEnabled = toggle.checked; });
         saveItems();
-        cloudUpsertItem(item);
+        items.forEach(cloudUpsertItem);
         renderPantry();
         renderScheduleView();
-        showToast(`${item.name} reminder ${item.reminderEnabled ? 'enabled' : 'paused'}`);
+        showToast(`${items[0].name} reminders ${toggle.checked ? 'enabled' : 'paused'}`);
       }
     });
 
