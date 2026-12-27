@@ -1078,6 +1078,10 @@ select:focus-visible {
 .batch-row-details .quantity-control { margin-top: 0; }
 .batch-row-actions { display: flex; align-items: center; gap: 3px; }
 .group-batches-drawer.single-batch-details .batch-row { padding: 0; border: 0; background: transparent; }
+.group-batches-drawer.single-batch-details .batch-row-main { flex: 0 1 auto; }
+.group-batches-drawer.single-batch-details .batch-row-details { flex-wrap: nowrap; margin-top: 0; gap: 5px; }
+.group-batches-drawer.single-batch-details .batch-row-actions { flex: 0 0 auto; gap: 0; }
+.group-batches-drawer.single-batch-details .batch-row-actions .card-action-btn { padding: 5px 6px; font-size: 11px; }
 
 .shopping-list-sheet { max-width: 480px; }
 .shopping-list-subtitle { margin: 3px 0 0; color: var(--ink-secondary); font-size: 12px; }
@@ -1894,6 +1898,7 @@ select:focus-visible {
   }
   .group-item-actions { align-items: center; }
   .batch-row { align-items: stretch; flex-direction: column; }
+  .group-batches-drawer.single-batch-details .batch-row { align-items: center; flex-direction: row; gap: 4px; }
   .batch-row-actions { justify-content: flex-end; }
   .action-links {
     min-width: 0;
