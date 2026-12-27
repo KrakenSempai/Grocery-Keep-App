@@ -1093,10 +1093,7 @@
 
     const nameHtml = isEditingName
       ? `<input type="text" class="inline-name-input" data-inline-input="${escapeHtml(group.id)}" value="${escapeHtml(item.name)}" aria-label="Edit item name" />`
-      : `<h3 class="item-name" data-edit-name="${escapeHtml(group.id)}" title="Tap to edit name">${escapeHtml(item.name)}</h3>
-         <button type="button" class="inline-edit-btn" data-edit-name="${escapeHtml(group.id)}" aria-label="Edit name" title="Edit name">
-           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"/><path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg>
-         </button>`;
+      : `<h3 class="item-name" data-edit-name="${escapeHtml(group.id)}" title="Tap to edit name">${escapeHtml(item.name)}</h3>`;
 
     const scheduleDetails = isScheduleExpanded ? `
       <div class="item-schedule-drawer">
@@ -1151,12 +1148,17 @@
           <div class="item-content">
             <div class="item-top-row">
               <div class="item-name-group">${nameHtml}</div>
-            <div class="item-card-top-actions">
-              <button type="button" class="card-action-btn cart-add-btn ${state.shoppingList.some((entry) => entry.key === group.key) ? 'is-added' : ''}" data-add-to-cart="${escapeHtml(group.key)}" aria-label="${state.shoppingList.some((entry) => entry.key === group.key) ? `${escapeHtml(item.name)} is on shopping list` : `Add ${escapeHtml(item.name)} to shopping list`}" title="${state.shoppingList.some((entry) => entry.key === group.key) ? 'On shopping list' : 'Add to shopping list'}" ${state.shoppingList.some((entry) => entry.key === group.key) ? 'disabled' : ''}>
-                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="9" cy="21" r="1"/><circle cx="20" cy="21" r="1"/><path d="M1 1h4l2.68 13.39a2 2 0 0 0 2 1.61h9.72a2 2 0 0 0 2-1.61L23 6H6"/></svg>
-              </button>
-              <span class="status-badge ${sched.status}">${nearestText}</span>
-            </div>
+              <div class="item-card-side-actions">
+                <span class="status-badge ${sched.status}">${nearestText}</span>
+                <div class="item-card-top-actions">
+                  <button type="button" class="card-action-btn cart-add-btn ${state.shoppingList.some((entry) => entry.key === group.key) ? 'is-added' : ''}" data-add-to-cart="${escapeHtml(group.key)}" aria-label="${state.shoppingList.some((entry) => entry.key === group.key) ? `${escapeHtml(item.name)} is on shopping list` : `Add ${escapeHtml(item.name)} to shopping list`}" title="${state.shoppingList.some((entry) => entry.key === group.key) ? 'On shopping list' : 'Add to shopping list'}" ${state.shoppingList.some((entry) => entry.key === group.key) ? 'disabled' : ''}>
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="9" cy="21" r="1"/><circle cx="20" cy="21" r="1"/><path d="M1 1h4l2.68 13.39a2 2 0 0 0 2 1.61h9.72a2 2 0 0 0 2-1.61L23 6H6"/></svg>
+                  </button>
+                  <button type="button" class="inline-edit-btn" data-edit-name="${escapeHtml(group.id)}" aria-label="Edit name of ${escapeHtml(item.name)}" title="Edit name">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"/><path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg>
+                  </button>
+                </div>
+              </div>
             </div>
             <div class="group-batch-summary">${batchesLabel}</div>
             <div class="item-dates">

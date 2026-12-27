@@ -713,6 +713,14 @@ select:focus-visible {
   flex: 0 0 auto;
 }
 
+.item-card-side-actions {
+  display: grid;
+  justify-items: end;
+  align-content: start;
+  gap: 4px;
+  flex: 0 0 auto;
+}
+
 .cart-add-btn {
   display: grid;
   place-items: center;
