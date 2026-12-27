@@ -1250,16 +1250,18 @@
                   <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="9" cy="21" r="1"/><circle cx="20" cy="21" r="1"/><path d="M1 1h4l2.68 13.39a2 2 0 0 0 2 1.61h9.72a2 2 0 0 0 2-1.61L23 6H6"/></svg>
                 </button>
               </div>
+            </div>
+            <div class="item-card-expiry-row">
               <div class="item-dates" title="Nearest expiry ${formatPrettyDate(sched.expiry)}">
                 <span class="date-tag">Nearest expiry</span>
                 <span class="date-chip" style="font-weight:600;color:var(--ink);">${formatShortDate(sched.expiry)}</span>
               </div>
-            </div>
-            <div class="item-meta-row">
-              <div class="quantity-control" role="group" aria-label="${escapeHtml(item.name)} total quantity">
-                <button type="button" data-group-quantity-step="-1" data-group-id="${escapeHtml(group.id)}" aria-label="Use one ${escapeHtml(item.name)} pack">−</button>
-                <span><strong>${totalQuantity}</strong></span>
-                <button type="button" data-group-quantity-step="1" data-group-id="${escapeHtml(group.id)}" aria-label="Add one ${escapeHtml(item.name)} pack">+</button>
+              <div class="item-meta-row">
+                <div class="quantity-control" role="group" aria-label="${escapeHtml(item.name)} total quantity">
+                  <button type="button" data-group-quantity-step="-1" data-group-id="${escapeHtml(group.id)}" aria-label="Use one ${escapeHtml(item.name)} pack">−</button>
+                  <span><strong>${totalQuantity}</strong></span>
+                  <button type="button" data-group-quantity-step="1" data-group-id="${escapeHtml(group.id)}" aria-label="Add one ${escapeHtml(item.name)} pack">+</button>
+                </div>
               </div>
             </div>
             <div class="life-bar" title="${sched.pctRemaining}% shelf life remaining">
