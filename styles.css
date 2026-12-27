@@ -706,21 +706,6 @@ select:focus-visible {
   gap: 8px;
 }
 
-.item-card-top-actions {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  flex: 0 0 auto;
-}
-
-.item-card-side-actions {
-  display: grid;
-  justify-items: end;
-  align-content: start;
-  gap: 4px;
-  flex: 0 0 auto;
-}
-
 .cart-add-btn {
   display: grid;
   place-items: center;
@@ -736,6 +721,29 @@ select:focus-visible {
 .cart-add-btn svg { width: 15px; height: 15px; }
 .cart-add-btn.is-added { color: var(--ink-muted); background: var(--surface-subtle); }
 .cart-add-btn:disabled { cursor: default; }
+
+.item-card-detail-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  align-items: center;
+  gap: 6px;
+  margin-top: 3px;
+}
+
+.group-batch-info { display: flex; align-items: center; gap: 4px; min-width: 0; }
+.group-batch-info .group-batch-summary {
+  min-width: 0;
+  flex: 1;
+  margin-top: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 11px;
+}
+.item-card-detail-row .cart-add-btn { width: 26px; height: 26px; flex: 0 0 26px; }
+.item-card-detail-row .item-dates { justify-content: center; flex-wrap: nowrap; gap: 4px; min-width: 0; margin-top: 0; }
+.item-card-detail-row .date-tag { padding: 1px 4px; font-size: 9.5px; white-space: nowrap; }
+.item-card-detail-row .date-chip { font-size: 10px; white-space: nowrap; }
 
 .item-name-group {
   display: flex;
@@ -759,27 +767,6 @@ select:focus-visible {
 
 .item-name:hover {
   color: var(--accent);
-}
-
-.inline-edit-btn {
-  width: 24px;
-  height: 24px;
-  border-radius: 7px;
-  display: grid;
-  place-items: center;
-  color: var(--ink-muted);
-  flex-shrink: 0;
-  transition: background 0.14s ease, color 0.14s ease;
-}
-
-.inline-edit-btn:hover {
-  background: var(--surface-subtle);
-  color: var(--ink);
-}
-
-.inline-edit-btn svg {
-  width: 13px;
-  height: 13px;
 }
 
 .inline-name-input {

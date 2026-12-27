@@ -1178,7 +1178,7 @@
     const remindersEnabled = rows.every((row) => row.item.reminderEnabled !== false);
     const photoItem = rows.find((row) => row.item.image)?.item || item;
     const batchCount = rows.length;
-    const batchesLabel = `${batchCount} expiry batch${batchCount === 1 ? '' : 'es'} · ${totalQuantity} pack${totalQuantity === 1 ? '' : 's'}`;
+    const batchesLabel = `${batchCount} batch${batchCount === 1 ? '' : 'es'} · ${totalQuantity} pack${totalQuantity === 1 ? '' : 's'}`;
     const nearestText = sched.daysLeft < 0 ? 'Expired' : `${statusBadgeText(sched.daysLeft)}`;
     const cardTone = sched.daysLeft >= 0 && sched.daysLeft <= 5
       ? 'is-near-expiry'
@@ -1241,22 +1241,19 @@
           <div class="item-content">
             <div class="item-top-row">
               <div class="item-name-group">${nameHtml}</div>
-              <div class="item-card-side-actions">
-                <span class="status-badge ${sched.status}">${nearestText}</span>
-                <div class="item-card-top-actions">
-                  <button type="button" class="card-action-btn cart-add-btn ${state.shoppingList.some((entry) => entry.key === group.key) ? 'is-added' : ''}" data-add-to-cart="${escapeHtml(group.key)}" aria-label="${state.shoppingList.some((entry) => entry.key === group.key) ? `${escapeHtml(item.name)} is on shopping list` : `Add ${escapeHtml(item.name)} to shopping list`}" title="${state.shoppingList.some((entry) => entry.key === group.key) ? 'On shopping list' : 'Add to shopping list'}" ${state.shoppingList.some((entry) => entry.key === group.key) ? 'disabled' : ''}>
-                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="9" cy="21" r="1"/><circle cx="20" cy="21" r="1"/><path d="M1 1h4l2.68 13.39a2 2 0 0 0 2 1.61h9.72a2 2 0 0 0 2-1.61L23 6H6"/></svg>
-                  </button>
-                  <button type="button" class="inline-edit-btn" data-edit-name="${escapeHtml(group.id)}" aria-label="Edit name of ${escapeHtml(item.name)}" title="Edit name">
-                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"/><path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg>
-                  </button>
-                </div>
-              </div>
+              <span class="status-badge ${sched.status}">${nearestText}</span>
             </div>
-            <div class="group-batch-summary">${batchesLabel}</div>
-            <div class="item-dates">
-              <span class="date-tag">Nearest expiry</span>
-              <span class="date-chip" style="font-weight:600;color:var(--ink);">${formatShortDate(sched.expiry)}</span>
+            <div class="item-card-detail-row">
+              <div class="group-batch-info">
+                <div class="group-batch-summary" title="${batchCount} expiry batch${batchCount === 1 ? '' : 'es'} · ${totalQuantity} pack${totalQuantity === 1 ? '' : 's'}">${batchesLabel}</div>
+                <button type="button" class="card-action-btn cart-add-btn ${state.shoppingList.some((entry) => entry.key === group.key) ? 'is-added' : ''}" data-add-to-cart="${escapeHtml(group.key)}" aria-label="${state.shoppingList.some((entry) => entry.key === group.key) ? `${escapeHtml(item.name)} is on shopping list` : `Add ${escapeHtml(item.name)} to shopping list`}" title="${state.shoppingList.some((entry) => entry.key === group.key) ? 'On shopping list' : 'Add to shopping list'}" ${state.shoppingList.some((entry) => entry.key === group.key) ? 'disabled' : ''}>
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="9" cy="21" r="1"/><circle cx="20" cy="21" r="1"/><path d="M1 1h4l2.68 13.39a2 2 0 0 0 2 1.61h9.72a2 2 0 0 0 2-1.61L23 6H6"/></svg>
+                </button>
+              </div>
+              <div class="item-dates" title="Nearest expiry ${formatPrettyDate(sched.expiry)}">
+                <span class="date-tag">Nearest expiry</span>
+                <span class="date-chip" style="font-weight:600;color:var(--ink);">${formatShortDate(sched.expiry)}</span>
+              </div>
             </div>
             <div class="item-meta-row">
               <div class="quantity-control" role="group" aria-label="${escapeHtml(item.name)} total quantity">
@@ -1348,10 +1345,13 @@
           if (target && val) {
             const key = itemNameKey(target.name);
             const matchingItems = state.items.filter((item) => isActiveItem(item) && itemNameKey(item.name) === key);
-            matchingItems.forEach((item) => { item.name = val; });
-            saveItems();
-            matchingItems.forEach(cloudUpsertItem);
-            showToast(`Renamed to "${val}"`);
+            const changed = matchingItems.some((item) => item.name !== val);
+            if (changed) {
+              matchingItems.forEach((item) => { item.name = val; });
+              saveItems();
+              matchingItems.forEach(cloudUpsertItem);
+              showToast(`Renamed to "${val}"`);
+            }
           }
           state.editingNameId = null;
           renderPantry();
