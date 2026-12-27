@@ -96,11 +96,14 @@
           <div class="metric-value warn" id="metric-soon">0</div>
           <div class="metric-note">Within 5 days</div>
         </div>
-        <div class="metric-card">
-          <div class="metric-label">Auto Reminders</div>
-          <div class="metric-value accent" id="metric-active-reminders">0</div>
-          <div class="metric-note">Enabled items</div>
-        </div>
+        <button type="button" class="metric-card metric-history-trigger" id="item-history-toggle" aria-controls="item-history-section" aria-expanded="false">
+          <div class="metric-label">Item History</div>
+          <div class="metric-history-counts">
+            <span>Thrown — <strong id="metric-history-thrown">0</strong></span>
+            <span>Used — <strong id="metric-history-used">0</strong></span>
+          </div>
+          <div class="metric-note">Tap to view details</div>
+        </button>
         <div class="metric-card">
           <div class="metric-label">Next Alert Run</div>
           <div class="metric-value" id="metric-next-run" style="font-size:18px;">10:00 AM</div>
@@ -128,7 +131,7 @@
 
       <div id="items-grid" class="items-grid"></div>
 
-      <section class="item-history-section" aria-labelledby="item-history-title">
+      <section id="item-history-section" class="item-history-section hidden" aria-labelledby="item-history-title">
         <div class="history-heading">
           <div>
             <h2 id="item-history-title">Item history</h2>

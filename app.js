@@ -884,11 +884,13 @@
       const s = computeSchedule(i);
       return s.daysLeft >= 0 && s.daysLeft <= 5;
     }).length;
-    const activeReminders = activeItems.filter((i) => i.reminderEnabled && computeSchedule(i).daysLeft >= 0).length;
+    const usedCount = state.items.filter((i) => i.disposition === 'used').length;
+    const thrownCount = state.items.filter((i) => i.disposition === 'thrown').length;
 
     document.getElementById('metric-total').textContent = total;
     document.getElementById('metric-soon').textContent = soon;
-    document.getElementById('metric-active-reminders').textContent = activeReminders;
+    document.getElementById('metric-history-used').textContent = usedCount;
+    document.getElementById('metric-history-thrown').textContent = thrownCount;
 
     const dueCount = activeItems.filter((i) => {
       const s = computeSchedule(i);
@@ -1360,6 +1362,15 @@
 
     document.getElementById('capture-cta-desktop').addEventListener('click', () => openItemModal(null));
     document.getElementById('nav-capture-mobile').addEventListener('click', () => openItemModal(null));
+
+    document.getElementById('item-history-toggle').addEventListener('click', () => {
+      const section = document.getElementById('item-history-section');
+      const button = document.getElementById('item-history-toggle');
+      const isOpen = !section.classList.contains('hidden');
+      section.classList.toggle('hidden', isOpen);
+      button.setAttribute('aria-expanded', String(!isOpen));
+      if (!isOpen) section.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    });
 
     document.getElementById('open-notifs-btn').addEventListener('click', () => {
       renderNotifsModal();
