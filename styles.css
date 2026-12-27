@@ -605,7 +605,6 @@ select:focus-visible {
 
 .pack-status {
   display: inline-flex;
-  margin-top: 6px;
   padding: 2px 7px;
   border-radius: var(--radius-pill);
   font-size: 10.5px;
@@ -615,10 +614,17 @@ select:focus-visible {
 .pack-status.sealed { background: #e9f2ff; color: #315f9d; }
 .pack-status.opened { background: var(--surface-subtle); color: var(--ink-secondary); }
 
+.item-meta-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 6px;
+  flex-wrap: nowrap;
+}
+
 .quantity-control {
   display: inline-flex;
   align-items: center;
-  margin-top: 6px;
   border: 1px solid var(--border-strong);
   border-radius: 9px;
   overflow: hidden;
@@ -636,20 +642,8 @@ select:focus-visible {
 }
 
 .quantity-control button:hover { background: rgba(255, 255, 255, 0.8); }
-.quantity-control span { min-width: 76px; text-align: center; line-height: 1.1; }
+.quantity-control span { min-width: 28px; text-align: center; line-height: 1.1; }
 .quantity-control strong { font-size: 12px; }
-.quantity-control small { margin-left: 3px; font-size: 10px; color: var(--ink-secondary); }
-
-.quantity-status {
-  display: inline-flex;
-  margin: 6px 0 0 5px;
-  padding: 2px 7px;
-  border-radius: var(--radius-pill);
-  background: var(--surface-subtle);
-  color: var(--ink-secondary);
-  font-size: 10.5px;
-  font-weight: 650;
-}
 
 .item-top-row {
   display: flex;

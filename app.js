@@ -1009,11 +1009,13 @@
                 <span class="date-tag">Exp</span>
                 <span class="date-chip" style="font-weight:600;color:var(--ink);">${formatShortDate(sched.expiry)}</span>
               </div>
-              <span class="pack-status ${item.packStatus === 'sealed' ? 'sealed' : 'opened'}">${item.packStatus === 'sealed' ? 'Sealed pack' : 'Opened'}</span>
-              <div class="quantity-control" role="group" aria-label="${escapeHtml(item.name)} quantity remaining">
-                <button type="button" data-quantity-step="-1" data-quantity-id="${item.id}" aria-label="Use one ${escapeHtml(item.name)}">−</button>
-                <span><strong>${Math.max(0, Number(item.quantity ?? 1))}</strong><small>remaining</small></span>
-                <button type="button" data-quantity-step="1" data-quantity-id="${item.id}" aria-label="Add one ${escapeHtml(item.name)}">+</button>
+              <div class="item-meta-row">
+                <span class="pack-status ${item.packStatus === 'sealed' ? 'sealed' : 'opened'}">${item.packStatus === 'sealed' ? 'Sealed pack' : 'Opened'}</span>
+                <div class="quantity-control" role="group" aria-label="${escapeHtml(item.name)} quantity">
+                  <button type="button" data-quantity-step="-1" data-quantity-id="${item.id}" aria-label="Use one ${escapeHtml(item.name)}">−</button>
+                  <span><strong>${Math.max(0, Number(item.quantity ?? 1))}</strong></span>
+                  <button type="button" data-quantity-step="1" data-quantity-id="${item.id}" aria-label="Add one ${escapeHtml(item.name)}">+</button>
+                </div>
               </div>
               <div class="life-bar" title="${sched.pctRemaining}% shelf life remaining">
                 <div class="life-fill ${sched.status}" style="width:${sched.pctRemaining}%"></div>
