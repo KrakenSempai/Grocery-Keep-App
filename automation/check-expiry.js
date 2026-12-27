@@ -65,7 +65,7 @@ function computeReminderDates(item) {
 
 async function fetchItemsFromSupabase(url, key) {
   const baseUrl = url.trim().replace(/\/rest\/v1\/?$/i, '').replace(/\/+$/, '');
-  const endpoint = `${baseUrl}/rest/v1/groceries?select=*&reminder_enabled=eq.true`;
+  const endpoint = `${baseUrl}/rest/v1/groceries?select=*&reminder_enabled=eq.true&disposition=eq.active`;
   const res = await fetch(endpoint, {
     headers: {
       apikey: key,

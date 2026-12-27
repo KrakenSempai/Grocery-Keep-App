@@ -15,6 +15,9 @@ create table if not exists public.groceries (
   reminder_enabled boolean not null default true,
   pack_status text not null default 'opened' check (pack_status in ('sealed', 'opened')),
   quantity integer not null default 1 check (quantity >= 0),
+  initial_quantity integer not null default 1 check (initial_quantity >= 0),
+  disposition text not null default 'active' check (disposition in ('active', 'used', 'thrown')),
+  closed_date date,
   source text default 'photo',
   updated_at timestamptz not null default now()
 );
@@ -26,6 +29,14 @@ alter table public.groceries add constraint groceries_pack_status_check check (p
 alter table public.groceries add column if not exists quantity integer not null default 1;
 alter table public.groceries drop constraint if exists groceries_quantity_check;
 alter table public.groceries add constraint groceries_quantity_check check (quantity >= 0);
+alter table public.groceries add column if not exists initial_quantity integer not null default 1;
+update public.groceries set initial_quantity = quantity where initial_quantity = 1 and quantity > 1;
+alter table public.groceries drop constraint if exists groceries_initial_quantity_check;
+alter table public.groceries add constraint groceries_initial_quantity_check check (initial_quantity >= 0);
+alter table public.groceries add column if not exists disposition text not null default 'active';
+alter table public.groceries drop constraint if exists groceries_disposition_check;
+alter table public.groceries add constraint groceries_disposition_check check (disposition in ('active', 'used', 'thrown'));
+alter table public.groceries add column if not exists closed_date date;
 
 -- Enable automatic updated_at timestamp
 create or replace function public.set_updated_at()

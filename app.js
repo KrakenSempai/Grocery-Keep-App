@@ -292,6 +292,9 @@
       reminder_enabled: item.reminderEnabled !== false,
       pack_status: item.packStatus === 'sealed' ? 'sealed' : 'opened',
       quantity: item.quantity == null ? 1 : Math.max(0, Math.trunc(Number(item.quantity) || 0)),
+      initial_quantity: item.initialQuantity == null ? (item.quantity == null ? 1 : Math.max(0, Math.trunc(Number(item.quantity) || 0))) : Math.max(0, Math.trunc(Number(item.initialQuantity) || 0)),
+      disposition: ['active', 'used', 'thrown'].includes(item.disposition) ? item.disposition : 'active',
+      closed_date: item.closedDate || null,
       source: item.source || 'photo',
       updated_at: new Date().toISOString()
     };
@@ -310,6 +313,9 @@
       reminderEnabled: row.reminder_enabled !== false,
       packStatus: row.pack_status === 'sealed' ? 'sealed' : 'opened',
       quantity: row.quantity == null ? 1 : Math.max(0, Math.trunc(Number(row.quantity) || 0)),
+      initialQuantity: row.initial_quantity == null ? (row.quantity == null ? 1 : Math.max(0, Math.trunc(Number(row.quantity) || 0))) : Math.max(0, Math.trunc(Number(row.initial_quantity) || 0)),
+      disposition: ['active', 'used', 'thrown'].includes(row.disposition) ? row.disposition : 'active',
+      closedDate: row.closed_date || null,
       source: row.source || 'cloud'
     };
   }
@@ -563,6 +569,7 @@
     if (localStorage.getItem(firedKey)) return;
 
     const dueItems = state.items.filter((item) => {
+      if (!isActiveItem(item)) return false;
       if (!item.reminderEnabled) return false;
       const sched = computeSchedule(item);
       return sched.isDueToday && sched.daysLeft >= 0;
@@ -765,7 +772,7 @@
     ];
 
     items.forEach((item) => {
-      if (!item.reminderEnabled) return;
+      if (!isActiveItem(item) || !item.reminderEnabled) return;
       const sched = computeSchedule(item);
       if (sched.daysLeft < 0) return;
       const firstDate = sched.nextDate || sched.dates[0] || todayIST();
@@ -808,19 +815,82 @@
   }
 
   // --- Rendering ---
+  function isActiveItem(item) {
+    return !item.disposition || item.disposition === 'active';
+  }
+
+  function archiveExpiredItems() {
+    const today = todayIST();
+    const changedItems = [];
+    let normalized = false;
+
+    state.items.forEach((item) => {
+      if (item.quantity == null) { item.quantity = 1; normalized = true; }
+      if (item.initialQuantity == null) { item.initialQuantity = item.quantity; normalized = true; }
+      if (!['active', 'used', 'thrown'].includes(item.disposition)) {
+        item.disposition = 'active';
+        normalized = true;
+      }
+
+      if (item.disposition !== 'active') return;
+      if (item.expiryDate < today) {
+        item.disposition = 'thrown';
+      } else if (Number(item.quantity) <= 0) {
+        item.disposition = 'used';
+      } else {
+        return;
+      }
+      item.closedDate = today;
+      item.reminderEnabled = false;
+      changedItems.push(item);
+    });
+
+    if (normalized || changedItems.length) saveItems();
+    changedItems.forEach(cloudUpsertItem);
+    return changedItems.length > 0;
+  }
+
+  function renderItemHistory() {
+    const container = document.getElementById('item-history');
+    if (!container) return;
+    const used = state.items.filter((item) => item.disposition === 'used');
+    const thrown = state.items.filter((item) => item.disposition === 'thrown');
+
+    const renderGroup = (title, items, type, emptyText) => `
+      <section class="history-group ${type}">
+        <h3>${title}<span>${items.length}</span></h3>
+        ${items.length ? items.slice().sort((a, b) => (b.closedDate || '').localeCompare(a.closedDate || '')).map((item) => `
+          <article class="history-item">
+            <div class="history-item-icon" aria-hidden="true">${type === 'used' ? '✓' : '!'}</div>
+            <div class="history-item-copy">
+              <strong>${escapeHtml(item.name)}</strong>
+              <span>${type === 'used'
+                ? `Used ${formatPrettyDate(item.closedDate || todayIST())} · Before expiry ${formatPrettyDate(item.expiryDate)}`
+                : `Expired ${formatPrettyDate(item.expiryDate)} · Thrown away ${formatPrettyDate(item.closedDate || todayIST())}`}</span>
+            </div>
+          </article>
+        `).join('') : `<p class="history-empty">${emptyText}</p>`}
+      </section>
+    `;
+
+    container.innerHTML = renderGroup('Used before expiry', used, 'used', 'No items used yet.') +
+      renderGroup('Thrown after expiry', thrown, 'thrown', 'No expired items thrown away yet.');
+  }
+
   function renderMetrics() {
-    const total = state.items.length;
-    const soon = state.items.filter((i) => {
+    const activeItems = state.items.filter(isActiveItem);
+    const total = activeItems.length;
+    const soon = activeItems.filter((i) => {
       const s = computeSchedule(i);
       return s.daysLeft >= 0 && s.daysLeft <= 5;
     }).length;
-    const activeReminders = state.items.filter((i) => i.reminderEnabled && computeSchedule(i).daysLeft >= 0).length;
+    const activeReminders = activeItems.filter((i) => i.reminderEnabled && computeSchedule(i).daysLeft >= 0).length;
 
     document.getElementById('metric-total').textContent = total;
     document.getElementById('metric-soon').textContent = soon;
     document.getElementById('metric-active-reminders').textContent = activeReminders;
 
-    const dueCount = state.items.filter((i) => {
+    const dueCount = activeItems.filter((i) => {
       const s = computeSchedule(i);
       return i.reminderEnabled && (s.isDueToday || s.daysLeft <= 2);
     }).length;
@@ -835,7 +905,7 @@
 
   function getFilteredItems() {
     const q = state.search.trim().toLowerCase();
-    return state.items
+    return state.items.filter(isActiveItem)
       .map((item) => ({ item, sched: computeSchedule(item) }))
       .filter(({ item, sched }) => {
         if (q && !item.name.toLowerCase().includes(q)) return false;
@@ -856,6 +926,8 @@
   }
 
   function renderPantry() {
+    archiveExpiredItems();
+    renderItemHistory();
     renderMetrics();
     const grid = document.getElementById('items-grid');
     const rows = getFilteredItems();
@@ -938,7 +1010,11 @@
                 <span class="date-chip" style="font-weight:600;color:var(--ink);">${formatShortDate(sched.expiry)}</span>
               </div>
               <span class="pack-status ${item.packStatus === 'sealed' ? 'sealed' : 'opened'}">${item.packStatus === 'sealed' ? 'Sealed pack' : 'Opened'}</span>
-              <span class="quantity-status">${Math.max(0, Number(item.quantity ?? 1))} remaining</span>
+              <div class="quantity-control" role="group" aria-label="${escapeHtml(item.name)} quantity remaining">
+                <button type="button" data-quantity-step="-1" data-quantity-id="${item.id}" aria-label="Use one ${escapeHtml(item.name)}">−</button>
+                <span><strong>${Math.max(0, Number(item.quantity ?? 1))}</strong><small>remaining</small></span>
+                <button type="button" data-quantity-step="1" data-quantity-id="${item.id}" aria-label="Add one ${escapeHtml(item.name)}">+</button>
+              </div>
               <div class="life-bar" title="${sched.pctRemaining}% shelf life remaining">
                 <div class="life-fill ${sched.status}" style="width:${sched.pctRemaining}%"></div>
               </div>
@@ -1014,6 +1090,7 @@
 
     const events = [];
     state.items.forEach((item) => {
+      if (!isActiveItem(item)) return;
       if (!item.reminderEnabled) return;
       const sched = computeSchedule(item);
       if (sched.daysLeft < 0) return;
@@ -1072,7 +1149,7 @@
   function renderNotifsModal() {
     const listEl = document.getElementById('notifs-list');
     const notifyLabel = formatTime12(state.settings.notifyTime);
-    const items = state.items
+    const items = state.items.filter(isActiveItem)
       .map((item) => ({ item, sched: computeSchedule(item) }))
       .filter(({ item, sched }) => item.reminderEnabled && (sched.isDueToday || sched.daysLeft <= 4))
       .sort((a, b) => a.sched.daysLeft - b.sched.daysLeft);
@@ -1346,6 +1423,37 @@
         return;
       }
 
+      const quantityBtn = e.target.closest('[data-quantity-step]');
+      if (quantityBtn) {
+        const item = state.items.find((i) => i.id === quantityBtn.dataset.quantityId);
+        if (!item || !isActiveItem(item)) return;
+        if (item.expiryDate < todayIST()) {
+          item.disposition = 'thrown';
+          item.closedDate = todayIST();
+          item.reminderEnabled = false;
+          saveItems();
+          cloudUpsertItem(item);
+          renderPantry();
+          renderScheduleView();
+          return;
+        }
+
+        const quantity = Math.max(0, Number(item.quantity ?? 1) + Number(quantityBtn.dataset.quantityStep));
+        item.quantity = quantity;
+        item.initialQuantity = Math.max(Number(item.initialQuantity ?? quantity), quantity);
+        if (quantity === 0) {
+          item.disposition = 'used';
+          item.closedDate = todayIST();
+          item.reminderEnabled = false;
+        }
+        saveItems();
+        cloudUpsertItem(item);
+        renderPantry();
+        renderScheduleView();
+        if (quantity === 0) showToast(`${item.name} marked as used before expiry.`);
+        return;
+      }
+
       const editNameBtn = e.target.closest('[data-edit-name]');
       if (editNameBtn) {
         state.editingNameId = editNameBtn.dataset.editName;
@@ -1490,6 +1598,10 @@
           existing.reminderEnabled = reminderEnabled;
           existing.packStatus = packStatus;
           existing.quantity = quantity;
+          existing.initialQuantity = Math.max(Number(existing.initialQuantity ?? quantity), quantity);
+          existing.disposition = expiryDate < todayIST() ? 'thrown' : quantity === 0 ? 'used' : 'active';
+          existing.closedDate = existing.disposition === 'active' ? null : todayIST();
+          if (existing.disposition !== 'active') existing.reminderEnabled = false;
           if (state.capturedImageDataUrl) existing.image = state.capturedImageDataUrl;
           savedItem = existing;
         }
@@ -1508,10 +1620,18 @@
           reminderEnabled,
           packStatus,
           quantity,
+          initialQuantity: quantity,
+          disposition: expiryDate < todayIST() ? 'thrown' : quantity === 0 ? 'used' : 'active',
+          closedDate: expiryDate < todayIST() || quantity === 0 ? todayIST() : null,
           source: state.capturedImageDataUrl ? 'photo' : 'manual'
         };
+        if (savedItem.disposition !== 'active') savedItem.reminderEnabled = false;
         state.items.unshift(savedItem);
-        showToast(`Added "${name}" with 1/4 expiry reminders`);
+        showToast(savedItem.disposition === 'active'
+          ? `Added "${name}" with 1/4 expiry reminders`
+          : savedItem.disposition === 'used'
+            ? `Added "${name}" to used item history`
+            : `Added "${name}" to thrown item history`);
       }
 
       saveItems();
@@ -1543,7 +1663,7 @@
     });
 
     document.getElementById('test-notif-btn').addEventListener('click', () => {
-      const sample = state.items[0];
+      const sample = state.items.find(isActiveItem);
       if (!sample) return showToast('Add an item first to test alerts.');
       const sched = computeSchedule(sample);
       const body = `${sample.name}: ${statusBadgeText(sched.daysLeft)}. Repeating every ${sched.intervalDays}d at ${formatTime12(state.settings.notifyTime)} IST.`;
@@ -1623,6 +1743,10 @@
     setInterval(() => {
       updateISTClock();
       checkScheduledNotifications();
+      if (archiveExpiredItems()) {
+        renderPantry();
+        renderScheduleView();
+      }
     }, 30000);
 
     if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
