@@ -261,10 +261,20 @@
 
     try {
       const savedList = JSON.parse(localStorage.getItem(SHOPPING_LIST_KEY) || '[]');
-      state.shoppingList = Array.isArray(savedList) ? savedList.filter((entry) => entry && entry.key && entry.name) : [];
+      const legacyList = Array.isArray(savedList) ? savedList.filter((entry) => entry && entry.key && entry.name) : [];
+      const legacyKeys = new Set(legacyList.map((entry) => entry.key));
+      let migrated = false;
+      state.items.forEach((item) => {
+        if (!item.shoppingList && legacyKeys.has(itemNameKey(item.name))) {
+          item.shoppingList = true;
+          migrated = true;
+        }
+      });
+      if (migrated) saveItems();
     } catch (_) {
-      state.shoppingList = [];
+      // A damaged old list is rebuilt from synced grocery records below.
     }
+    rebuildShoppingListFromItems();
   }
 
   function saveItems() {
@@ -279,36 +289,72 @@
     localStorage.setItem(SETTINGS_KEY, JSON.stringify(state.settings));
   }
 
-  function saveShoppingList() {
-    localStorage.setItem(SHOPPING_LIST_KEY, JSON.stringify(state.shoppingList));
-    renderShoppingListButton();
+  function rebuildShoppingListFromItems() {
+    const entries = new Map();
+    state.items.filter((item) => item.shoppingList === true).forEach((item) => {
+      const key = itemNameKey(item.name);
+      if (!key) return;
+      const entry = entries.get(key) || {
+        key,
+        name: String(item.name || '').trim(),
+        addedAt: item.closedDate || item.addedDate || todayIST(),
+        source: 'manual'
+      };
+      if (item.disposition === 'used') entry.source = 'used';
+      entries.set(key, entry);
+    });
+    state.shoppingList = Array.from(entries.values());
+    try { localStorage.setItem(SHOPPING_LIST_KEY, JSON.stringify(state.shoppingList)); } catch (_) {}
   }
 
-  function addToShoppingList(name, source = 'manual') {
+  function addToShoppingList(name) {
     const key = itemNameKey(name);
     if (!key || state.shoppingList.some((entry) => entry.key === key)) return false;
-    state.shoppingList.push({ key, name: String(name).trim(), addedAt: todayIST(), source });
-    saveShoppingList();
+    const matches = state.items.filter((item) => itemNameKey(item.name) === key);
+    if (!matches.length) return false;
+    matches.forEach((item) => {
+      item.shoppingList = true;
+    });
+    saveItems();
+    rebuildShoppingListFromItems();
+    matches.forEach(cloudUpsertItem);
+    renderShoppingListButton();
     return true;
   }
 
   function removeFromShoppingList(key) {
-    state.shoppingList = state.shoppingList.filter((entry) => entry.key !== key);
-    saveShoppingList();
+    const matches = state.items.filter((item) => itemNameKey(item.name) === key && item.shoppingList === true);
+    matches.forEach((item) => { item.shoppingList = false; });
+    if (!matches.length) state.shoppingList = state.shoppingList.filter((entry) => entry.key !== key);
+    saveItems();
+    rebuildShoppingListFromItems();
+    matches.forEach(cloudUpsertItem);
+    renderShoppingListButton();
     renderShoppingList();
   }
 
   function renderShoppingListButton() {
     const count = document.getElementById('shopping-list-count');
-    const button = document.getElementById('open-shopping-list-btn');
-    if (!count || !button) return;
-    count.textContent = state.shoppingList.length;
-    button.setAttribute('aria-label', `Open shopping list, ${state.shoppingList.length} ${state.shoppingList.length === 1 ? 'item' : 'items'}`);
+    const button = document.getElementById('nav-shopping-mobile');
+    const desktopCount = document.getElementById('shopping-list-desktop-count');
+    const label = `Open shopping list, ${state.shoppingList.length} ${state.shoppingList.length === 1 ? 'item' : 'items'}`;
+    if (count) {
+      count.textContent = state.shoppingList.length;
+      count.classList.toggle('hidden', state.shoppingList.length === 0);
+    }
+    if (desktopCount) {
+      desktopCount.textContent = state.shoppingList.length;
+      desktopCount.classList.toggle('hidden', state.shoppingList.length === 0);
+    }
+    if (button) button.setAttribute('aria-label', label);
+    const desktopButton = document.getElementById('open-shopping-list-desktop-btn');
+    if (desktopButton) desktopButton.setAttribute('aria-label', label);
   }
 
   function renderShoppingList() {
     const container = document.getElementById('shopping-list-items');
     if (!container) return;
+    rebuildShoppingListFromItems();
     renderShoppingListButton();
     if (!state.shoppingList.length) {
       container.innerHTML = '<div class="shopping-list-empty"><span aria-hidden="true">✓</span><strong>Your list is clear</strong><p>Add pantry items with the cart button when you need to restock.</p></div>';
@@ -349,6 +395,7 @@
       initial_quantity: item.initialQuantity == null ? (item.quantity == null ? 1 : Math.max(0, Math.trunc(Number(item.quantity) || 0))) : Math.max(0, Math.trunc(Number(item.initialQuantity) || 0)),
       disposition: ['active', 'used', 'thrown'].includes(item.disposition) ? item.disposition : 'active',
       closed_date: item.closedDate || null,
+      shopping_list: item.shoppingList === true,
       source: item.source || 'photo',
       updated_at: new Date().toISOString()
     };
@@ -370,6 +417,7 @@
       initialQuantity: row.initial_quantity == null ? (row.quantity == null ? 1 : Math.max(0, Math.trunc(Number(row.quantity) || 0))) : Math.max(0, Math.trunc(Number(row.initial_quantity) || 0)),
       disposition: ['active', 'used', 'thrown'].includes(row.disposition) ? row.disposition : 'active',
       closedDate: row.closed_date || null,
+      shoppingList: row.shopping_list === true,
       source: row.source || 'cloud'
     };
   }
@@ -461,8 +509,13 @@
       if (error) throw error;
 
       if (data && data.length > 0) {
+        const localShoppingKeys = new Set(state.items.filter((item) => item.shoppingList === true).map((item) => itemNameKey(item.name)));
         state.items = data.map(cloudRowToItem);
+        state.items.forEach((item) => {
+          if (localShoppingKeys.has(itemNameKey(item.name))) item.shoppingList = true;
+        });
         saveItems();
+        state.items.filter((item) => item.shoppingList === true).forEach(cloudUpsertItem);
         renderPantry();
         renderScheduleView();
       } else if (pushIfEmpty && state.items.length > 0) {
@@ -901,7 +954,7 @@
 
     if (normalized || changedItems.length) saveItems();
     changedItems.forEach(cloudUpsertItem);
-    changedItems.filter((item) => item.disposition === 'used').forEach((item) => addToShoppingList(item.name, 'used'));
+    changedItems.filter((item) => item.disposition === 'used').forEach((item) => addToShoppingList(item.name));
     return changedItems.length > 0;
   }
 
@@ -999,7 +1052,7 @@
         item.disposition = 'used';
         item.closedDate = todayIST();
         item.reminderEnabled = false;
-        addToShoppingList(item.name, 'used');
+        addToShoppingList(item.name);
       }
     }
     saveItems();
@@ -1147,6 +1200,7 @@
 
   function renderPantry() {
     archiveExpiredItems();
+    rebuildShoppingListFromItems();
     renderShoppingListButton();
     renderItemHistory();
     renderMetrics();
@@ -1493,11 +1547,11 @@
 
     document.getElementById('capture-cta-desktop').addEventListener('click', () => openItemModal(null));
     document.getElementById('nav-capture-mobile').addEventListener('click', () => openItemModal(null));
-    document.getElementById('open-shopping-list-btn').addEventListener('click', () => {
+    document.getElementById('nav-shopping-mobile').addEventListener('click', () => {
       renderShoppingList();
       openModal('shopping-list-modal');
     });
-    document.getElementById('nav-shopping-mobile').addEventListener('click', () => {
+    document.getElementById('open-shopping-list-desktop-btn').addEventListener('click', () => {
       renderShoppingList();
       openModal('shopping-list-modal');
     });

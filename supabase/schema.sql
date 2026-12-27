@@ -18,6 +18,7 @@ create table if not exists public.groceries (
   initial_quantity integer not null default 1 check (initial_quantity >= 0),
   disposition text not null default 'active' check (disposition in ('active', 'used', 'thrown')),
   closed_date date,
+  shopping_list boolean not null default false,
   source text default 'photo',
   updated_at timestamptz not null default now()
 );
@@ -37,6 +38,7 @@ alter table public.groceries add column if not exists disposition text not null 
 alter table public.groceries drop constraint if exists groceries_disposition_check;
 alter table public.groceries add constraint groceries_disposition_check check (disposition in ('active', 'used', 'thrown'));
 alter table public.groceries add column if not exists closed_date date;
+alter table public.groceries add column if not exists shopping_list boolean not null default false;
 
 -- Enable automatic updated_at timestamp
 create or replace function public.set_updated_at()

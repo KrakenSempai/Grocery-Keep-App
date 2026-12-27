@@ -339,32 +339,6 @@ select:focus-visible {
   margin-bottom: 18px;
 }
 
-.top-strip-actions {
-  display: flex;
-  align-items: center;
-  justify-content: flex-end;
-  gap: 8px;
-}
-
-.shopping-list-button {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: 7px;
-  min-height: 40px;
-  padding: 8px 12px;
-  border: 1px solid var(--border-strong);
-  border-radius: var(--radius-pill);
-  background: var(--surface);
-  color: var(--ink);
-  font-size: 12px;
-  font-weight: 650;
-  white-space: nowrap;
-  box-shadow: var(--shadow-sm);
-}
-
-.shopping-list-button:hover { background: var(--surface-subtle); }
-.shopping-list-button svg { width: 17px; height: 17px; color: var(--accent); }
 .shopping-list-count {
   display: grid;
   place-items: center;
@@ -376,6 +350,8 @@ select:focus-visible {
   color: var(--accent);
   font-size: 11px;
 }
+
+.desktop-shopping-btn { display: none; }
 
 .greeting-title {
   margin: 0;
@@ -1382,9 +1358,10 @@ select:focus-visible {
   -webkit-backdrop-filter: blur(16px);
   border-top: 1px solid var(--border);
   padding: 8px 18px calc(8px + var(--safe-bottom));
-  display: flex;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 54px minmax(0, 1fr);
   align-items: center;
-  justify-content: space-around;
+  justify-items: center;
   gap: 12px;
 }
 
@@ -1409,6 +1386,9 @@ select:focus-visible {
   width: 21px;
   height: 21px;
 }
+
+.nav-shopping-label { display: inline-flex; align-items: center; gap: 4px; }
+.nav-shopping-label .shopping-list-count { min-width: 17px; height: 17px; font-size: 10px; }
 
 .nav-capture-btn {
   width: 54px;
@@ -1809,6 +1789,7 @@ select:focus-visible {
 
 /* Responsive Desktop / Tablet */
 @media (min-width: 720px) {
+  .desktop-shopping-btn { display: grid; }
   .view-tabs {
     display: inline-flex;
   }
@@ -1867,7 +1848,6 @@ select:focus-visible {
     grid-template-columns: 1fr;
     gap: 10px;
   }
-  .top-strip-actions { justify-content: flex-start; }
   .top-strip .primary-cta {
     display: none;
   }
