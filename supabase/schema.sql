@@ -37,12 +37,16 @@ alter publication supabase_realtime add table public.groceries;
 -- Enable Row Level Security (RLS)
 alter table public.groceries enable row level security;
 
+-- Grant table privileges to Supabase API roles (required on newer Supabase projects)
+grant select, insert, update, delete on table public.groceries to anon, authenticated;
+
 -- Quick-start policy for personal single-household use (no login screen).
 -- TIP: For multi-user/public apps, replace with Supabase Auth + user_id checks.
 drop policy if exists "Allow personal read write" on public.groceries;
 create policy "Allow personal read write"
   on public.groceries
   for all
+  to anon, authenticated
   using (true)
   with check (true);
 
