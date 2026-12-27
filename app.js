@@ -2,6 +2,7 @@
   'use strict';
 
   const STORAGE_KEY = 'freshkeep_items_v1';
+  const SHOPPING_LIST_KEY = 'freshkeep_shopping_list_v1';
   const SETTINGS_KEY = 'freshkeep_settings_v1';
   const IST_TZ = 'Asia/Kolkata';
 
@@ -210,6 +211,7 @@
   // --- State ---
   const state = {
     items: [],
+    shoppingList: [],
     settings: {
       notifyTime: '10:00',
       geminiApiKey: '',
@@ -256,6 +258,13 @@
     } catch (_) {
       state.items = buildSampleItems();
     }
+
+    try {
+      const savedList = JSON.parse(localStorage.getItem(SHOPPING_LIST_KEY) || '[]');
+      state.shoppingList = Array.isArray(savedList) ? savedList.filter((entry) => entry && entry.key && entry.name) : [];
+    } catch (_) {
+      state.shoppingList = [];
+    }
   }
 
   function saveItems() {
@@ -268,6 +277,50 @@
 
   function saveSettings() {
     localStorage.setItem(SETTINGS_KEY, JSON.stringify(state.settings));
+  }
+
+  function saveShoppingList() {
+    localStorage.setItem(SHOPPING_LIST_KEY, JSON.stringify(state.shoppingList));
+    renderShoppingListButton();
+  }
+
+  function addToShoppingList(name, source = 'manual') {
+    const key = itemNameKey(name);
+    if (!key || state.shoppingList.some((entry) => entry.key === key)) return false;
+    state.shoppingList.push({ key, name: String(name).trim(), addedAt: todayIST(), source });
+    saveShoppingList();
+    return true;
+  }
+
+  function removeFromShoppingList(key) {
+    state.shoppingList = state.shoppingList.filter((entry) => entry.key !== key);
+    saveShoppingList();
+    renderShoppingList();
+  }
+
+  function renderShoppingListButton() {
+    const count = document.getElementById('shopping-list-count');
+    const button = document.getElementById('open-shopping-list-btn');
+    if (!count || !button) return;
+    count.textContent = state.shoppingList.length;
+    button.setAttribute('aria-label', `Open shopping list, ${state.shoppingList.length} ${state.shoppingList.length === 1 ? 'item' : 'items'}`);
+  }
+
+  function renderShoppingList() {
+    const container = document.getElementById('shopping-list-items');
+    if (!container) return;
+    renderShoppingListButton();
+    if (!state.shoppingList.length) {
+      container.innerHTML = '<div class="shopping-list-empty"><span aria-hidden="true">✓</span><strong>Your list is clear</strong><p>Add pantry items with the cart button when you need to restock.</p></div>';
+      return;
+    }
+    container.innerHTML = state.shoppingList.map((entry) => `
+      <label class="shopping-list-item">
+        <input type="checkbox" data-shopping-ordered="${escapeHtml(entry.key)}" aria-label="Mark ${escapeHtml(entry.name)} as ordered and remove it" />
+        <span class="shopping-list-item-name">${escapeHtml(entry.name)}</span>
+        ${entry.source === 'used' ? '<span class="shopping-list-reason">Used</span>' : ''}
+      </label>
+    `).join('');
   }
 
   // --- Supabase Cloud Sync (Laptop <-> Phone) ---
@@ -848,6 +901,7 @@
 
     if (normalized || changedItems.length) saveItems();
     changedItems.forEach(cloudUpsertItem);
+    changedItems.filter((item) => item.disposition === 'used').forEach((item) => addToShoppingList(item.name, 'used'));
     return changedItems.length > 0;
   }
 
@@ -945,6 +999,7 @@
         item.disposition = 'used';
         item.closedDate = todayIST();
         item.reminderEnabled = false;
+        addToShoppingList(item.name, 'used');
       }
     }
     saveItems();
@@ -1009,23 +1064,20 @@
         `).join('')}
       </div>` : '';
 
-    const batchDetails = isBatchesExpanded ? `
-      <div class="group-batches-drawer">
+    const batchDetails = batchCount === 1 || isBatchesExpanded ? `
+      <div class="group-batches-drawer ${batchCount === 1 ? 'single-batch-details' : ''}">
         ${rows.map(({ item: batchItem, sched: batchSched }, index) => `
           <article class="batch-row">
             <div class="batch-row-main">
-              <div class="batch-row-heading">
-                <strong>Batch ${index + 1}</strong>
-                <span class="status-badge ${batchSched.status}">${statusBadgeText(batchSched.daysLeft)}</span>
-              </div>
+              ${batchCount > 1 ? `<div class="batch-row-heading"><strong>Batch ${index + 1}</strong><span class="status-badge ${batchSched.status}">${statusBadgeText(batchSched.daysLeft)}</span></div>` : ''}
               <div class="batch-row-details">
-                <span>Expires ${formatPrettyDate(batchItem.expiryDate)}</span>
+                ${batchCount > 1 ? `<span>Expires ${formatPrettyDate(batchItem.expiryDate)}</span>` : ''}
                 <span class="pack-status ${batchItem.packStatus === 'sealed' ? 'sealed' : 'opened'}">${batchItem.packStatus === 'sealed' ? 'Sealed pack' : 'Opened'}</span>
-                <div class="quantity-control" role="group" aria-label="${escapeHtml(item.name)} batch ${index + 1} quantity">
+                ${batchCount > 1 ? `<div class="quantity-control" role="group" aria-label="${escapeHtml(item.name)} batch ${index + 1} quantity">
                   <button type="button" data-quantity-step="-1" data-quantity-id="${batchItem.id}" aria-label="Use one ${escapeHtml(item.name)} from batch ${index + 1}">−</button>
                   <span><strong>${Math.max(0, Number(batchItem.quantity ?? 1))}</strong></span>
                   <button type="button" data-quantity-step="1" data-quantity-id="${batchItem.id}" aria-label="Add one ${escapeHtml(item.name)} to batch ${index + 1}">+</button>
-                </div>
+                </div>` : ''}
               </div>
             </div>
             <div class="batch-row-actions">
@@ -1046,7 +1098,12 @@
           <div class="item-content">
             <div class="item-top-row">
               <div class="item-name-group">${nameHtml}</div>
+            <div class="item-card-top-actions">
+              <button type="button" class="card-action-btn cart-add-btn ${state.shoppingList.some((entry) => entry.key === group.key) ? 'is-added' : ''}" data-add-to-cart="${escapeHtml(group.key)}" aria-label="${state.shoppingList.some((entry) => entry.key === group.key) ? `${escapeHtml(item.name)} is on shopping list` : `Add ${escapeHtml(item.name)} to shopping list`}" title="${state.shoppingList.some((entry) => entry.key === group.key) ? 'On shopping list' : 'Add to shopping list'}" ${state.shoppingList.some((entry) => entry.key === group.key) ? 'disabled' : ''}>
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="9" cy="21" r="1"/><circle cx="20" cy="21" r="1"/><path d="M1 1h4l2.68 13.39a2 2 0 0 0 2 1.61h9.72a2 2 0 0 0 2-1.61L23 6H6"/></svg>
+              </button>
               <span class="status-badge ${sched.status}">${nearestText}</span>
+            </div>
             </div>
             <div class="group-batch-summary">${batchesLabel}</div>
             <div class="item-dates">
@@ -1079,10 +1136,10 @@
               <span class="slider"></span>
             </label>
           </div>
-          <button type="button" class="card-action-btn batches-toggle-btn" data-expand-batches="${escapeHtml(group.id)}" aria-expanded="${isBatchesExpanded}">
-            ${isBatchesExpanded ? 'Hide batches' : `View all ${batchCount} batch${batchCount === 1 ? '' : 'es'}`}
+          ${batchCount > 1 ? `<button type="button" class="card-action-btn batches-toggle-btn" data-expand-batches="${escapeHtml(group.id)}" aria-expanded="${isBatchesExpanded}">
+            ${isBatchesExpanded ? 'Hide batches' : `View all ${batchCount} batches`}
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"/></svg>
-          </button>
+          </button>` : ''}
         </div>
       </article>
     `;
@@ -1090,6 +1147,7 @@
 
   function renderPantry() {
     archiveExpiredItems();
+    renderShoppingListButton();
     renderItemHistory();
     renderMetrics();
     const grid = document.getElementById('items-grid');
@@ -1434,6 +1492,18 @@
 
     document.getElementById('capture-cta-desktop').addEventListener('click', () => openItemModal(null));
     document.getElementById('nav-capture-mobile').addEventListener('click', () => openItemModal(null));
+    document.getElementById('open-shopping-list-btn').addEventListener('click', () => {
+      renderShoppingList();
+      openModal('shopping-list-modal');
+    });
+
+    document.getElementById('shopping-list-items').addEventListener('change', (e) => {
+      const ordered = e.target.closest('[data-shopping-ordered]');
+      if (!ordered || !ordered.checked) return;
+      removeFromShoppingList(ordered.dataset.shoppingOrdered);
+      renderPantry();
+      showToast('Removed from shopping list');
+    });
 
     document.getElementById('item-history-toggle').addEventListener('click', () => {
       const section = document.getElementById('item-history-section');
@@ -1494,6 +1564,17 @@
 
     // Delegated card interactions
     document.getElementById('items-grid').addEventListener('click', (e) => {
+      const cartBtn = e.target.closest('[data-add-to-cart]');
+      if (cartBtn) {
+        const group = groupPantryRows(getFilteredItems()).find((entry) => entry.key === cartBtn.dataset.addToCart);
+        const item = group?.rows[0]?.item;
+        if (item && addToShoppingList(item.name)) {
+          renderPantry();
+          showToast(`${item.name} added to shopping list`);
+        }
+        return;
+      }
+
       const lightboxBtn = e.target.closest('[data-lightbox]');
       if (lightboxBtn) {
         const item = state.items.find((i) => i.id === lightboxBtn.dataset.lightbox);
