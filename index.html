@@ -271,7 +271,6 @@
             <button type="button" class="preset-chip" data-quick-name="Baby Spinach" data-quick-days="6">Spinach (6d)</button>
             <button type="button" class="preset-chip" data-quick-name="Whole Wheat Bread" data-quick-days="4">Bread (4d)</button>
             <button type="button" class="preset-chip" data-quick-name="Greek Yogurt" data-quick-days="16">Yogurt (16d)</button>
-            <button type="button" class="preset-chip" data-quick-name="Farm Eggs" data-quick-days="20">Eggs (20d)</button>
           </div>
         </div>
 
@@ -290,6 +289,12 @@
               <span class="field-hint">Required</span>
             </label>
             <input id="item-expiry-date" type="date" required />
+            <div class="field-hint expiry-quick-hint">Quick expiry in days</div>
+            <div class="quick-chips expiry-quick-chips" aria-label="Quick expiry dates">
+              <button type="button" class="preset-chip" data-add-days="2" title="Set expiry 2 days from start" aria-label="Set expiry in 2 days">2</button>
+              <button type="button" class="preset-chip" data-add-days="6" title="Set expiry 6 days from start" aria-label="Set expiry in 6 days">6</button>
+              <button type="button" class="preset-chip" data-add-days="10" title="Set expiry 10 days from start" aria-label="Set expiry in 10 days">10</button>
+            </div>
           </div>
         </div>
 
@@ -310,16 +315,6 @@
             <span class="field-hint">Update the remaining count as you use items</span>
           </label>
           <input id="item-quantity" type="number" min="0" step="1" value="1" required />
-        </div>
-
-        <div class="field" style="margin-top:-4px;">
-          <div class="quick-chips">
-            <button type="button" class="preset-chip" data-add-days="4">+4 days</button>
-            <button type="button" class="preset-chip" data-add-days="7">+7 days</button>
-            <button type="button" class="preset-chip" data-add-days="12">+12 days</button>
-            <button type="button" class="preset-chip" data-add-days="16">+16 days</button>
-            <button type="button" class="preset-chip" data-add-days="30">+30 days</button>
-          </div>
         </div>
 
         <div class="preview-rule-box" id="form-rule-preview">
